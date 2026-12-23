@@ -33,8 +33,8 @@ Limits:
 
 - A target that stretches the clock for longer than the controller's low time does not work through a relay.
 - Do not replace bits that the program branches on: the two sides would take different paths.
-- Bit-stuffed protocols can be passed but not altered, because replacing bits changes the number of stuff bits.
-  Passing CAN and USB through a relay has not been tested.
+- Bit-stuffed protocols (CAN, USB) can be passed but not altered, because replacing bits changes the number of stuff
+  bits. CAN was tested with the talker on side X only.
 - Each relay adds a few clocks of delay each way, so the bus must run slower. SWD works at a half period of 40 clocks. A
   tool that samples on the falling clock edge needed 80.
 

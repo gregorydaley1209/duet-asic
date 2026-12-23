@@ -28,9 +28,9 @@ talking. A Duet program already says so. **No protocol here has a relay program.
 | [UART](sw/programs/uart.duet) | 29 | yes | yes | yes |
 | [SPI modes 0, 2](sw/programs/spi.duet) and [1, 3](sw/programs/spi_cpha1.duet) | 26 each | yes | yes | yes |
 | [I2C](sw/programs/i2c.duet), arbitration, repeated START, clock stretching | 61 | yes | yes | yes |
-| [CAN 2.0A](sw/programs/can.duet), arbitration, CRC, up to 1 Mbit/s | 70 | yes | not tested | yes |
+| [CAN 2.0A](sw/programs/can.duet), arbitration, CRC, up to 1 Mbit/s | 70 | yes | pass only | yes |
 | [SWD](sw/programs/swd.duet), hardware parity | 81 | yes | yes | yes |
-| [USB low speed](sw/programs/usb_ls.duet), IN / OUT / SETUP transactions | 189 | yes | not tested | yes |
+| [USB low speed](sw/programs/usb_ls.duet), IN / OUT / SETUP transactions | 189 | yes | pass only | yes |
 
 ## Run it
 

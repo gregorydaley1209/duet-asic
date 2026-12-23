@@ -47,3 +47,30 @@ def test_swd_change_data_and_fix_parity(seed):
 def test_uart_relay():
     R=random.Random(1);p=load('uart',T=100);n=rig(R,p,{},ppm=2000);n[0].e.tx=[(0,x) for x in b'21 C'];n[2].e.tx=[(1,ord('9')),(1,ord('9'))];Board(n).run(120*10**6)
     assert bytes(got(n[0]))==b'21 C' and bytes(got(n[1]))==b'99 C'
+@pytest.mark.parametrize('T',[60,120])
+@pytest.mark.parametrize('seed',range(8))
+def test_can_relay(seed,T):
+    """Passed, not altered: the talker is on side X, the listener on side Y acknowledges back through the relay."""
+    R=random.Random(seed);p=load('can',T=T,S=T*7//10);n=rig(R,p,dict(stuff=5,same=1,poly0=0x4599<<17),ppm=2000);i=R.randrange(2032);d=[R.choice([0,255,R.randrange(256)]) for _ in range(R.randrange(9))]
+    n[0].e.tx=[(0,i>>3),(0,(i&7)<<5|len(d)>>2),(0,(len(d)&3)<<6)]+[(0,x) for x in d];tr=Board(n).run(330*10**6*T//120,P0)
+    for pin in(0,4): assert decoders.can([v>>pin&1 for v in tr],T)[:1]==[(i,d,'ok','ack')],pin
+    for x in n: assert got(x)==d and got(x,3)[0]&1==0
+@pytest.mark.parametrize('kind',['IN','OUT','SETUP'])
+@pytest.mark.parametrize('seed',range(6))
+def test_usb_relay(kind,seed):
+    from test_more import USB,pkt,rev
+    R=random.Random(seed);p=load('usb_ls');ad,ep=R.randrange(1,128),R.randrange(16);d=[R.choice([255,0,R.randrange(256)]) for _ in range(8 if kind=='SETUP' else R.randrange(9))]
+    n=rig(R,p,USB,ppm=5000,match=rev(ad),mask=0xfe);n[0].e.tx=[(0,0),(0,{'IN':0x69,'OUT':0xe1,'SETUP':0x2d}[kind]),(0,ad|(ep&1)<<7),(0,ep>>1)]+(pkt(0xc3,d) if kind!='IN' else [])
+    if kind=='IN': n[1].e.tx=pkt(0x4b,d)
+    b=Board(n);idle=0b11101110                                  # D+ low, D- high on both sides
+    def level():
+        lo=hi=0
+        for x in b.n: v,oe=x.o; lo|=oe&~v; hi|=oe&v
+        b.fight|=lo&hi; return (idle|hi)&~lo&255
+    b.level=level
+    for x in n: x.s1=x.s2=idle
+    tr=b.run(180*10**6,10000); assert not b.fight
+    for x in n: assert got(x,2)[-1]==0xd2 and got(x)[:len(d)]==d and not got(x,7),[y.e.rx for y in n]
+    if seed<2:
+        for dp,dm in((0,1),(4,5)):
+            t=sigrok(tr,{dp:'dp',dm:'dm'},10000,['-P','usb_signalling:dp=dp:dm=dm:signalling=low-speed,usb_packet','-A','usb_packet']); assert f'{kind} ADDR {ad} EP {ep}' in t and 'ACK' in t and 'rror' not in t,t
