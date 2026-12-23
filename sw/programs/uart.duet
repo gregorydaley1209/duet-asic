@@ -1,0 +1,28 @@
+; UART 8N1, one direction. Role A sends, role B receives, a monitor records.
+.param T 521            ; clocks per bit (60 MHz / 115200)
+.pins d
+.od
+        drv  A d 1
+top:    load A fifo wait rev
+        edge A d 0 @10*T
+        get  A:d @T//2
+        jif  r0 1 1 top         ; the line went back up: noise, not a start bit
+.macro bit N
+        put  A:d @N*T
+        get  A:d @N*T+T//2
+.endm
+        bit 1
+        bit 2
+        bit 3
+        bit 4
+        bit 5
+        bit 6
+        bit 7
+        bit 8
+        push r0 rev tag=0
+        load A imm=255
+        bit 9
+        jif  r0 1 1 top
+        push imm=0 tag=7        ; framing error or break
+        edge - d 1              ; wait for the line to recover
+        jmp  top

@@ -1,0 +1,31 @@
+; SPI, CPHA = 1 (modes 1 and 3), full duplex. Data changes on the leading edge, is sampled on the trailing one.
+.param H 8
+.param CPOL 0
+.param ON 1-CPOL
+.pins cs sck mosi miso
+        drv  A cs 1
+        drv  A sck CPOL
+start:  load A fifo wait
+        edge A cs 0 @H
+        jmp  first
+byte:   load A fifo final
+first:  get  -:cs                     ; snapshot for the choice below
+        choice A sck ON cs @H         ; another byte or finished
+        jmp  more
+        jmp  done
+more:   load B fifo else=255
+        set  7
+bit:    put  A:mosi B:miso
+        edge A sck CPOL @H
+        get  A:mosi B:miso
+        edge A sck ON @H
+        loop bit
+        put  A:mosi B:miso
+        edge A sck CPOL @H
+        get  A:mosi B:miso
+        push r0 tag=0
+        push r1 tag=1
+        jmp  byte
+done:   put  -:miso
+        push imm=0 tag=6
+        jmp  start

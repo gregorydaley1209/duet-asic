@@ -1,0 +1,31 @@
+; SPI, CPHA = 0 (modes 0 and 2), full duplex. Role A is the controller, role B the target.
+.param H 8              ; clocks from an observed edge to the next driven edge
+.param CPOL 0
+.param ON 1-CPOL
+.pins cs sck mosi miso
+        drv  A cs 1
+        drv  A sck CPOL
+start:  load A fifo wait
+        edge A cs 0 @H
+        jmp  first
+byte:   load A fifo final
+first:  load B fifo else=255
+        put  A:mosi B:miso
+        get  -:cs                     ; snapshot for the choice below
+        choice A sck ON cs @H         ; another byte (sck moves) or finished (cs rises)
+        jmp  b1
+        jmp  done
+b1:     get  A:mosi B:miso
+        edge A sck CPOL @H
+        set  7
+bit:    put  A:mosi B:miso
+        edge A sck ON @H
+        get  A:mosi B:miso
+        edge A sck CPOL @H
+        loop bit
+        push r0 tag=0
+        push r1 tag=1
+        jmp  byte
+done:   put  -:miso
+        push imm=0 tag=6              ; end of frame
+        jmp  start

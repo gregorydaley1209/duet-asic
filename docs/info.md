@@ -1,20 +1,14 @@
-<!---
-
-This file is used to generate your project datasheet. Please fill in the information below and delete any unused
-sections.
-
-You can also include images in this folder and reference them in the markdown. Each image must be less than
-512 kb in size, and the combined size of all images must be less than 1 MB.
--->
-
 ## How it works
 
-Explain how your project works
+Duet is a programmable protocol emulator. Each instruction names an action on the wire and **who owns it**, so one
+program is the controller, the target, the bus monitor, and a relay between the two. Four engines each have a 256-word program SRAM.
+See `docs/isa.md`.
 
 ## How to test
 
-Explain how to use your project
+Hold reset, then load a program, pin map and role for each engine over the SPI host port, and set the run mask.
+`test/test.py` shows the full sequence for I2C, SPI and UART.
 
 ## External hardware
 
-List external hardware used in your project (e.g. PMOD, LED display, etc), if any
+I2C needs pull-up resistors on the bus. Nothing else is required: engines can talk to each other on the chip.

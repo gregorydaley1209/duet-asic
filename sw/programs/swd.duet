@@ -1,0 +1,81 @@
+; ARM Serial Wire Debug. Role A is the debug probe, role B the target.
+; The probe changes data while the clock is low; the target changes data just after the clock rises.
+; Config: CRC polynomial 0x80000000, start at zero. That makes the CRC unit a parity bit.
+; Host bytes for A: request (LSB first on the wire), then 4 data bytes for a write.
+; Host bytes for B: ACK (1 = OK, 2 = WAIT, 4 = FAULT), then 4 data bytes for a read.
+.param H 20             ; half clock period, at least 15
+.pins clk io
+.macro abit f           ; starts and ends with the clock low
+        put  A:io line raw f @0
+        edge A clk 1 @H
+        get  A:io line raw f
+        edge A clk 0 @H
+.endm
+.macro bbit f           ; starts and ends with the clock high
+        put  B:io line raw f @0
+        edge A clk 0 @H
+        get  B:io line raw f @H-6
+        edge A clk 1 @H
+.endm
+.macro apar
+        put  A:io line raw crc @0
+        edge A clk 1 @H
+        get  A:io line raw crc fold
+        edge A clk 0 @H
+.endm
+.macro bpar
+        put  B:io line raw crc @0
+        edge A clk 0 @H
+        get  B:io line raw crc fold @H-6
+        edge A clk 1 @H
+.endm
+.macro ackbits L
+        edge A clk 1 @H                 ; turnaround
+        load B fifo rev else=64         ; nothing queued: WAIT
+        set  3
+L:      bbit raw
+        loop L
+        push r0 tag=2
+.endm
+.macro release                          ; the target lets go; ends with the clock low
+        put  -:io
+        edge A clk 0 @H
+        edge A clk 1 @H
+        edge A clk 0 @H
+.endm
+.macro word o m P L K
+        line init io
+        set  y 4
+L:      load o fifo rev else=0
+        set  8
+K:      m fold
+        loop K
+        push r0 rev tag=0
+        loop L y
+        P                               ; parity: sent by the owner, checked by everybody
+.endm
+        drv  A clk 0
+top:    load A fifo wait rev
+        set  8
+rq:     abit raw
+        loop rq
+        push r0 rev tag=1
+        jif  r0 32 32 read
+        ackbits a1
+        release
+        jif  r0 7 4 wdata               ; ACK = OK
+        jmp  top
+wdata:  word A abit apar w1 w2
+        put  -:io
+        jmp  end
+read:   ackbits a2
+        jif  r0 7 4 rdata
+        release
+        jmp  top
+rdata:  word B bbit bpar r1 r2
+        release
+end:    line bad perr
+        push imm=0 tag=6
+        jmp  top
+perr:   push imm=1 tag=7                ; parity error
+        jmp  top

@@ -1,0 +1,84 @@
+; CAN 2.0A data frames. Every node runs this image. Role A has something to say, role B listens and
+; acknowledges, a monitor does neither. A node that loses arbitration becomes B and receives the winner.
+; Host bytes for A: id[10:3] | id[2:0],0,0,0,dlc[3:2] | dlc[1:0],000000 | data...
+; Config: lose = B, open drain, stuff 5 on equal bits, CRC-15 polynomial 0x4599 left aligned.
+; Not implemented: active error frames. A damaged frame is reported and not acknowledged.
+.param T 120            ; clocks per bit (60 MHz / 500 kbit/s)
+.param S 84             ; sample point, 70%
+.pins d
+.od d
+; Every bit starts with its tick, so bookkeeping between bits happens after the sample point.
+.macro b f
+        tick A d @T-1
+        put  A:d line f @0
+        get  A:d line f @S
+.endm
+.macro hb
+        tick A d @T-1
+        put  A:d line fold arb @0
+        get  A:d line fold arb @S
+.endm
+.macro rb o
+        tick A d @T-1
+        put  o:d line raw @0
+        get  o:d line raw @S
+.endm
+; Join the bus only after 11 recessive bits in a row.
+join:   line init d
+        set  11
+j1:     tick A d @T-1
+        get  -:d line raw @S
+        jif  r0 1 0 join
+        loop j1
+top:    role
+        line init d
+        edge A d 0 any ready @4*T       ; start of frame, ours or anybody's
+        get  A:d line fold @S
+        load A fifo else=255
+        set  8
+h1:     hb
+        loop h1 stuff
+        push r0 tag=1
+        load A fifo else=255
+        set  8
+h2:     hb
+        loop h2 stuff
+        push r0 tag=2
+        jif  r0 8 8 nak                 ; extended frame: not ours to parse
+        load A fifo else=255
+        set  2
+h3:     hb
+        loop h3 stuff
+        jif  r0 64 64 crc               ; remote frame: no data
+        jif  r0 8 8 d8
+        set  y r0 & 7
+        jif  r0 15 0 crc
+        jmp  by
+d8:     set  y 8                        ; length codes above 8 mean 8
+by:     load A fifo else=0
+        set  8
+db:     b fold
+        loop db stuff
+        push r0 tag=0
+        loop by y
+crc:    set  15
+cb:     tick A d @T-1
+        put  A:d line crc fold @0
+        get  A:d line crc fold @S
+        loop cb stuff
+        load A imm=255
+        rb A                            ; CRC delimiter
+        line bad nak
+        load B imm=0
+        rb B                            ; ACK slot, owned by the listeners
+        push r0 tag=3                   ; bit 0 = 0: acknowledged
+        jmp  eof
+nak:    put  -:d
+        push imm=1 tag=7                ; damaged or extended frame
+        jmp  join
+eof:    set  8
+e1:     tick A d @T-1
+        put  -:d
+        get  -:d @S
+        loop e1
+        jmp  top

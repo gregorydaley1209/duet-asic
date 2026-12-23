@@ -1,0 +1,111 @@
+; USB low speed, 1.5 Mbit/s: whole IN, OUT and SETUP transactions. Role A is the host, role B the device.
+; Config: NRZI, stuff after 6 ones, CRC starts at ones and is inverted.
+;   poly0 = 0x05 << 27 (token CRC-5), poly1 = 0x8005 (data CRC-16), remainders 0 and 0x800D.
+;   match = device address, bit-reversed, mask 0xFE. The timeout must be about 18 bit times.
+; Host items for A: one "go" item, PID, address | endpoint << 7, endpoint >> 1, then for OUT / SETUP a data packet.
+; Data packet items (either side): PID, bytes..., two items with select 2 (CRC bytes), one with select 3 (end).
+; A device with nothing queued answers NAK to IN and ACK to OUT. Bus reset, PRE and SOF are not handled.
+.param T 40             ; clocks per bit
+.param S 22             ; sample point
+.pins dp dm
+.macro bit o f
+        put  o:dp line diff f @0
+        get  o:dp line diff f @S
+        tick o dp @T-1
+.endm
+.macro sync o L G E
+        load o imm=1                  ; 00000001 on the wire: K J K J K J K K
+        put  o:dp line diff @G
+        edge o dp 1 any E             ; first K, seen by everybody
+        get  o:dp line diff @S
+        tick o dp @T-1
+        set  7
+L:      bit  o diff
+        loop L stuff
+        set  8
+.endm
+.macro pid o L
+L:      bit  o diff
+        loop L stuff
+        push r0 rev tag=2
+.endm
+.macro tail o                         ; second SE0 bit, one bit of J, release
+        put  o:dp line diff eop @0
+        tick o dp @T-1
+        load o imm=64
+        put  o:dp o:dm @0
+        tick - dp @T-1
+        put  -:dp -:dm
+.endm
+.macro eop o
+        load o imm=0 sel=3
+        put  o:dp line diff eop @0
+        tick o dp @T-1
+        tail o
+.endm
+.macro data o D X Y
+D:      load o fifo rev check final else=0
+        set  8
+X:      put  o:dp line diff fold eop @0
+        get  o:dp line diff fold eop @S
+        line eop Y
+        tick o dp @T-1
+        loop X stuff
+        push r0 rev tag=0
+        jmp  D
+Y:      tick o dp @T-1
+        tail o
+        line bad damaged
+        line init dp poly1
+.endm
+top:    role
+        load A fifo wait
+        line init dp
+        sync A s1 4*T any
+        load A fifo rev
+        pid  A p1
+        set  y r0 & 255
+        load A fifo rev
+        set  8
+t1:     bit  A fold                   ; address and first endpoint bit
+        loop t1 stuff
+        push r0 rev tag=1
+        match B                       ; not for us: become a monitor until the next transaction
+        load A fifo rev
+        set  3
+t2:     bit  A fold
+        loop t2 stuff
+        set  5
+t3:     put  A:dp line diff crc fold @0
+        get  A:dp line diff crc fold @S
+        tick A dp @T-1
+        loop t3 stuff
+        eop  A
+        line bad damaged
+        line init dp poly1
+        jif  y 255 150 in             ; 0x69, bit-reversed
+; OUT or SETUP: the host sends data, the device answers
+        sync A s2 3*T tmo
+        load A fifo rev
+        pid  A p2
+        data A d1 x1 y1
+        sync B s3 3*T tmo
+        load B fifo rev check final else=75      ; ACK, bit-reversed, unless the device's host queued something else
+        pid  B p3
+        eop  B
+        jmp  top
+in:     sync B s4 3*T tmo
+        load B fifo rev check final else=90      ; NAK unless a data packet is queued
+        pid  B p4
+        jif  r0 192 64 hs
+        data B d2 x2 y2
+        sync A s5 3*T tmo
+        load A imm=75                 ; ACK, 0xD2 bit-reversed
+        pid  A p5
+        eop  A
+        jmp  top
+hs:     eop  B
+        jmp  top
+damaged:
+        push imm=1 tag=7
+        jmp  top

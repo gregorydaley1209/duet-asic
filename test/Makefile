@@ -1,49 +1,21 @@
-# Makefile
-# See https://docs.cocotb.org/en/stable/quickstart.html for more info
-
-# defaults
-SIM ?= icarus
-FST ?= -fst # Use more efficient FST format
-TOPLEVEL_LANG ?= verilog
-SRC_DIR = $(PWD)/../src
-PROJECT_SOURCES = project.v
-
+# Chip-level tests. GATES=yes runs them on the gate-level netlist (needs PDK_ROOT).
+SIM=icarus
+TOPLEVEL_LANG=verilog
+SRC=$(PWD)/../src
+COMPILE_ARGS+=-g2012 -DFUNCTIONAL
+SRAM=$(PWD)/sram_model/RM_IHPSG13_1P_core_behavioral_bm_bist.v $(PWD)/sram_model/RM_IHPSG13_1P_256x32_c2_bm_bist.v
 ifneq ($(GATES),yes)
-
-# RTL simulation:
-SIM_BUILD				= sim_build/rtl
-VERILOG_SOURCES += $(addprefix $(SRC_DIR)/,$(PROJECT_SOURCES))
-
+SIM_BUILD=sim_build/rtl
+VERILOG_SOURCES=$(SRAM) $(SRC)/duet_mem.sv $(SRC)/duet_fifo.sv $(SRC)/duet_host.sv $(SRC)/duet_engine.sv $(SRC)/project.sv $(PWD)/tb.sv
 else
-
-# Gate level simulation:
-SIM_BUILD				= sim_build/gl
-COMPILE_ARGS    += -DGL_TEST
-COMPILE_ARGS    += -DFUNCTIONAL
-COMPILE_ARGS    += -DSIM
-# Cell models for the PDK in $(PDK) (ihp-sg13cmos5l or ihp-sg13g2), e.g. sg13cmos5l_stdcell.v
-PDK ?= ihp-sg13cmos5l
-PDK_CELL_PREFIX = $(patsubst ihp-%,%,$(PDK))
-PDK_LIBS_REF = $(PDK_ROOT)/$(PDK)/libs.ref
-VERILOG_SOURCES += $(PDK_LIBS_REF)/$(PDK_CELL_PREFIX)_io/verilog/$(PDK_CELL_PREFIX)_io.v
-# Newer PDK versions ship the UDP (user-defined primitive) models in a separate file
-VERILOG_SOURCES += $(wildcard $(PDK_LIBS_REF)/$(PDK_CELL_PREFIX)_stdcell/verilog/$(PDK_CELL_PREFIX)_udp.v)
-VERILOG_SOURCES += $(PDK_LIBS_REF)/$(PDK_CELL_PREFIX)_stdcell/verilog/$(PDK_CELL_PREFIX)_stdcell.v
-
-# this gets copied in by the GDS action workflow
-VERILOG_SOURCES += $(PWD)/gate_level_netlist.v
-
+SIM_BUILD=sim_build/gl
+PDK?=ihp-sg13cmos5l
+COMPILE_ARGS+=-DGL_TEST -DSIM
+C=$(patsubst ihp-%,%,$(PDK))
+L=$(PDK_ROOT)/$(PDK)/libs.ref
+VERILOG_SOURCES=$(SRAM) $(wildcard $(L)/$(C)_stdcell/verilog/$(C)_udp.v) $(L)/$(C)_stdcell/verilog/$(C)_stdcell.v $(PWD)/gate_level_netlist.v $(PWD)/tb.sv
 endif
-
-# Allow sharing configuration between design and testbench via `include`:
-COMPILE_ARGS 		+= -I$(SRC_DIR)
-
-# Include the testbench sources:
-VERILOG_SOURCES += $(PWD)/tb.v
-TOPLEVEL = tb
-
-# List test modules to run, separated by commas and without the .py suffix:
-COCOTB_TEST_MODULES = test
-
-# include cocotb's make rules to take care of the simulator setup
+TOPLEVEL=tb
+COCOTB_TEST_MODULES=test
+export PYTHONPATH:=$(PWD)/../sw:$(PWD):$(PYTHONPATH)
 include $(shell cocotb-config --makefiles)/Makefile.sim

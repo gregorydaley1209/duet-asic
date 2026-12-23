@@ -1,42 +1,55 @@
-![](../../workflows/gds/badge.svg) ![](../../workflows/docs/badge.svg) ![](../../workflows/test/badge.svg) ![](../../workflows/fpga/badge.svg)
+# Duet
 
-# Tiny Tapeout Verilog Project Template
+**A protocol chip where one program is the controller, the target, the monitor, and the box in the middle.**
 
-- [Read the documentation for project](docs/info.md)
+Entry for the [Jane Street protocol emulator ASIC competition](https://blog.janestreet.com/protocol-emulator-asic-competition/),
+by Gregory Daley. IHP CMOS5L through Tiny Tapeout, 8x4 tiles, 60 MHz target.
 
-## What is Tiny Tapeout?
+A Duet instruction says what happens on a wire and **who owns it**. Load the same program into an engine and pick a role:
 
-Tiny Tapeout is an educational project that aims to make it easier and cheaper than ever to get your digital and analog designs manufactured on a real chip.
+| Role | What the engine does |
+|---|---|
+| A | performs what A owns (I2C controller, USB host, debug probe) and waits for the rest |
+| B | performs what B owns (I2C target, USB device, debug target) |
+| Monitor | drives nothing and reports everything. Proved: no program can make it drive |
+| **Relay** | sits between an A and a B, passes every bit in the right direction, and can replace bytes on the way |
 
-To learn more and get started, visit https://tinytapeout.com.
+The relay is the point of the design. A box spliced into a two-way wire has to know, for every bit, which side is
+talking. A Duet program already says so. **No protocol here has a relay program. They all have a relay role.**
 
-## Set up your Verilog project
+> Status: simulation and synthesis only. No layout has been run yet, and nothing has been tested on hardware.
 
-1. Add your Verilog files to the `src` folder.
-2. Edit the [info.yaml](info.yaml) and update information about your project, paying special attention to the `source_files` and `top_module` properties. If you are upgrading an existing Tiny Tapeout project, check out our [online info.yaml migration tool](https://tinytapeout.github.io/tt-yaml-upgrade-tool/).
-3. Edit [docs/info.md](docs/info.md) and add a description of your project.
-4. Adapt the testbench to your design. See [test/README.md](test/README.md) for more information.
+[Write-up](docs/writeup.md) · [Instruction set](docs/isa.md) · [Datasheet](docs/info.md)
 
-The GitHub action will automatically build the ASIC files using [LibreLane](https://www.zerotoasiccourse.com/terminology/librelane/).
+## Protocols
 
-## Enable GitHub actions to build the results page
+| Program | Words | A / B / monitor | Relay | Read back by sigrok |
+|---|---|---|---|---|
+| [UART](sw/programs/uart.duet) | 29 | yes | yes | yes |
+| [SPI modes 0, 2](sw/programs/spi.duet) and [1, 3](sw/programs/spi_cpha1.duet) | 26 each | yes | yes | yes |
+| [I2C](sw/programs/i2c.duet), arbitration, repeated START, clock stretching | 61 | yes | yes | yes |
+| [CAN 2.0A](sw/programs/can.duet), arbitration, CRC, up to 1 Mbit/s | 70 | yes | not tested | yes |
+| [SWD](sw/programs/swd.duet), hardware parity | 81 | yes | yes | yes |
+| [USB low speed](sw/programs/usb_ls.duet), IN / OUT / SETUP transactions | 189 | yes | not tested | yes |
 
-- [Enabling GitHub Pages](https://tinytapeout.com/faq/#my-github-action-is-failing-on-the-pages-part)
+## Run it
 
-## Resources
+    cd test && pip install -r requirements.txt        # also needs iverilog; sigrok-cli and yosys + z3 are optional
+    PYTHONPATH=../sw python3 -m pytest test_relay.py test_roles.py test_more.py   # every role, each chip on its own mismatched clock
+    make                                              # the whole chip through its pins
+    make -f Makefile.engine                           # RTL against the reference model, every register, every clock
+    python3 mutate.py                                 # plant bugs in the RTL; every one must be caught
+    ../formal/run.sh && python3 ../formal/mutate.py   # proofs, and a check that the proofs can fail
 
-- [FAQ](https://tinytapeout.com/faq/)
-- [Digital design lessons](https://tinytapeout.com/digital_design/)
-- [Learn how semiconductors work](https://tinytapeout.com/siliwiz/)
-- [Join the community](https://tinytapeout.com/discord)
-- [Build your design locally](https://www.tinytapeout.com/guides/local-hardening/)
+## Credit
 
-## What next?
+[Janus](https://github.com/duydat291007/Janus) and [RelWire](https://github.com/lblommesteyn/relwire), two other entries,
+independently use one program for every role, and both were public before this one. See
+[related work](docs/writeup.md#related-work). The SRAM power step (`odb_stripes.py`, `librelane_plugin_sram_pdn.py`,
+`src/pdn_cfg.tcl`) comes from Tiny Tapeout's CMOS5L SRAM example, based on Ken Pettit's work. The SRAM simulation models
+are IHP's. All are Apache-2.0.
 
-- [Submit your design to the next shuttle](https://app.tinytapeout.com/).
-- Edit [this README](README.md) and explain your design, how it works, and how to test it.
-- Share your project on your social network of choice:
-  - LinkedIn [#tinytapeout](https://www.linkedin.com/search/results/content/?keywords=%23tinytapeout) [@TinyTapeout](https://www.linkedin.com/company/100708654/)
-  - Mastodon [#tinytapeout](https://chaos.social/tags/tinytapeout) [@matthewvenn](https://chaos.social/@matthewvenn)
-  - X (formerly Twitter) [#tinytapeout](https://twitter.com/hashtag/tinytapeout) [@tinytapeout](https://twitter.com/tinytapeout)
-  - Bluesky [@tinytapeout.com](https://bsky.app/profile/tinytapeout.com)
+## AI use
+
+Claude (Anthropic) proposed the architecture and wrote the RTL, model, programs, tests, proofs and documents, directed by
+Gregory Daley. What that means for checking the work is in the [write-up](docs/writeup.md#how-it-was-checked).

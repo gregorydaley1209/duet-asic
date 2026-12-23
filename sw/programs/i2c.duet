@@ -1,0 +1,55 @@
+; I2C, 7-bit addressing. Role A is a controller, role B a target.
+; Host items for A: address byte, data bytes, 0 = ACK / 255 = NACK after read bytes,
+; then nothing (STOP) or an item with select 2 and data 255 (repeated START).
+.param Q 38             ; quarter bit in clocks
+.pins sda scl
+.od sda scl
+.macro bit o
+        put  o:sda @Q
+        edge A scl 1 @2*Q
+        get  o:sda arb @1
+        edge A scl 0 @2*Q
+.endm
+idle:   role
+        edge A sda 0 any ready @4*Q   ; our START or anybody's. Nothing to send: follow along instead.
+st:     role B                        ; targets listen again; a controller that lost stays out until STOP
+        load A fifo wait
+        push imm=0 tag=5              ; START
+        edge A scl 0 @2*Q
+        set  8
+ad:     bit  A
+        loop ad
+        push r0 tag=0
+        match B
+        load B imm=0
+        bit  B
+        jif  r0 1 1 next
+        jif  r0 2 2 rd
+next:   load A fifo final else=0
+        put  A:sda @Q
+        edge A scl 1 @2*Q
+        get  A:sda arb @1
+        choice A scl 0 sda @2*Q       ; more data, STOP, or repeated START
+        jmp  more
+        jmp  stop
+        jmp  st
+more:   set  7
+wb:     bit  A
+        loop wb
+        push r0 tag=0
+        load B imm=0
+        bit  B
+        jmp  next
+rd:     drv  B scl 0                  ; hold the clock until the target's host has data
+        load B fifo wait
+        drv  B scl 1
+        set  8
+rb:     bit  B
+        loop rb
+        push r0 tag=0
+        load A fifo else=255
+        bit  A
+        jif  r0 1 0 rd
+        jmp  next
+stop:   push imm=0 tag=6              ; STOP
+        jmp  idle
