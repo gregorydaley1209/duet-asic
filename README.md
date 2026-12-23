@@ -3,7 +3,8 @@
 **A protocol chip where one program is the controller, the target, the monitor, and the box in the middle.**
 
 Entry for the [Jane Street protocol emulator ASIC competition](https://blog.janestreet.com/protocol-emulator-asic-competition/),
-by Gregory Daley. IHP CMOS5L through Tiny Tapeout, 8x4 tiles, 60 MHz target.
+by Gregory Daley ([@gregorydaley1209](https://github.com/gregorydaley1209), gregorydaley1209@gmail.com).
+IHP CMOS5L through Tiny Tapeout, 8x4 tiles, 60 MHz target.
 
 A Duet instruction says what happens on a wire and **who owns it**. Load the same program into an engine and pick a role:
 
