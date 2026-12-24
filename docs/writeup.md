@@ -62,6 +62,7 @@ It routes cleanly in 8x4 tiles at 45% utilisation:
 |---|---|
 | Speed, slow corner (1.08 V, 125 C) | 66 MHz, for a 60 MHz target. The slowest path starts at the SRAM |
 | Setup, hold, routing, antenna and LVS errors | 0 |
+| Slow signal edges | 3 SRAM inputs, up to 32% over the SRAM's limit in the slow corner |
 | Tiny Tapeout precheck | passes |
 | All chip tests on the netlist extracted from the layout flow, without wire delays | pass |
 | Power, tool estimate at 1.2 V | 11 mW |
