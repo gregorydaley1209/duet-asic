@@ -40,14 +40,15 @@ Limits:
 
 ## The chip
 
-Four engines, each with its own 256 x 32 SRAM, 16-entry queues and configuration. Every instruction costs exactly two
+Four engines, each with its own 256 x 32 SRAM, 8-entry queues and configuration. Every instruction costs exactly two
 clocks unless it waits. Engines share nothing but the pins, so reloading one cannot disturb another: a test compares every
 edge of a running UART with and without its neighbour being stopped, rewritten and restarted twice.
 
 CRC, bit stuffing, NRZI and clock recovery are hardware, and all of their state is computed from the *sampled* bus. Every
 role therefore holds the same values and knows when the next bit is a stuff bit.
 
-Before layout, logic and memories take about 46% of the tile.
+The first layout attempt failed: the design was too dense to route on the three signal layers. The version here is
+about a third smaller, from four logical pins per engine instead of eight, 16-bit CRCs instead of 32, and shorter queues.
 
 ## How it was checked
 

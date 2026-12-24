@@ -68,7 +68,7 @@ SPI mode 0, SCK at most clk/10. Header `{write, space[2:0], addr[11:0]}`, then 3
 |---|---|---|
 | 0 | `{engine, word}` | program memory (only while that engine is stopped) |
 | 1 | `{engine, 0}` | role in bits 1:0, bit 2 = loser becomes B, bit 8 flushes the FIFOs |
-| 1 | `{engine, 1}` | pin map, 4 bits per logical pin |
+| 1 | `{engine, 1}` | pin map, 4 bits for each of 4 logical pins |
 | 1 | `{engine, 2}` | open-drain mask |
 | 1 | `{engine, 3}` | address mask and value |
 | 1 | `{engine, 4}` | timeout, 0 = off |
@@ -76,6 +76,6 @@ SPI mode 0, SCK at most clk/10. Header `{write, space[2:0], addr[11:0]}`, then 3
 | 1 | `{engine, 6}` | read: `{valid, ..., tag, data}` |
 | 1 | `{engine, 7}` | read status; write: pin map of side Y |
 | 1 | `{engine, 8}` | `{CRC starts at ones, invert CRC, NRZI, stuff on equal bits, stuff length[2:0]}` |
-| 1 | `{engine, 9}`, `{engine, 10}` | polynomial 0 (32 bits), polynomial 1 (16 bits), left aligned |
-| 1 | `{engine, 11}` | expected CRC remainders `{poly 1, poly 0}`, top 16 bits |
+| 1 | `{engine, 9}`, `{engine, 10}` | polynomials 0 and 1, 16 bits, left aligned |
+| 1 | `{engine, 11}` | expected CRC remainders `{poly 1, poly 0}`, 16 bits each |
 | 2 | 0 / 1 / 2 | run mask / pins and bus-fight flag / chip ID |

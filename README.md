@@ -18,7 +18,8 @@ A Duet instruction says what happens on a wire and **who owns it**. Load the sam
 The relay is the point of the design. A box spliced into a two-way wire has to know, for every bit, which side is
 talking. A Duet program already says so. **No protocol here has a relay program. They all have a relay role.**
 
-> Status: simulation and synthesis only. No layout has been run yet, and nothing has been tested on hardware.
+> Status: simulation and synthesis only. The first layout was too dense to route; a smaller version is
+> being laid out now. Nothing has been tested on hardware.
 
 [Write-up](docs/writeup.md) · [Interactive demo](demo/) (open `demo/index.html` in a browser) · [Instruction set](docs/isa.md) · [Datasheet](docs/info.md)
 

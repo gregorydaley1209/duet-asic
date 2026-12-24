@@ -43,27 +43,27 @@ module tt_um_gdaley_duet (
   wire [N-1:0] want, mem_en, mem_we; wire [7:0] mem_a [0:N-1];
   genvar e, l, p;
   generate for (e = 0; e < N; e = e + 1) begin : g
-    reg [1:0] role; reg [31:0] map, mapy; reg [7:0] od, mval, mmask; reg [15:0] tmo;
-    reg lose_b; reg [6:0] lcfg; reg [31:0] poly0; reg [15:0] poly1, res0, res1;
+    reg [1:0] role; reg [15:0] map, mapy; reg [3:0] od; reg [7:0] mval, mmask; reg [15:0] tmo;
+    reg lose_b; reg [6:0] lcfg; reg [15:0] poly0, poly1, res0, res1;
     wire sel = reg_wr && he == e;
     always @(posedge clk or negedge rstn)
       if (!rstn) begin role<=2'd2; map<=0; mapy<=0; od<=0; mval<=0; mmask<=0; tmo<=0; lose_b<=0; lcfg<=0; poly0<=0; poly1<=0; res0<=0; res1<=0; end
       else if (sel) case (addr[3:0])
         4'd0: {lose_b, role} <= wdata[2:0];
-        4'd1: map <= wdata;
-        4'd2: od <= wdata[7:0];
+        4'd1: map <= wdata[15:0];
+        4'd2: od <= wdata[3:0];
         4'd3: {mmask, mval} <= wdata[15:0];
         4'd4: tmo <= wdata[15:0];
-        4'd7: mapy <= wdata;
+        4'd7: mapy <= wdata[15:0];
         4'd8: lcfg <= wdata[6:0];
-        4'd9: poly0 <= wdata;
+        4'd9: poly0 <= wdata[15:0];
         4'd10: poly1 <= wdata[15:0];
         4'd11: {res1, res0} <= wdata;
         default: ;
       endcase
 
-    wire [7:0] pc, dx, ox, dy, oy, lpx, lpy; wire [1:0] live; wire halted, lost, timeout, ovf;
-    wire [9:0] txd; wire txv, txf, tx_pop, tx_flush; wire [10:0] rxi, rxo; wire rxv, rxf, rx_push; wire [4:0] txl, rxl;
+    wire [7:0] pc; wire [3:0] dx, ox, dy, oy, lpx, lpy; wire [1:0] live; wire halted, lost, timeout, ovf;
+    wire [9:0] txd; wire txv, txf, tx_pop, tx_flush; wire [10:0] rxi, rxo; wire rxv, rxf, rx_push; wire [3:0] txl, rxl;
     wire mem_host = !run[e] && space == 3'd0 && addr[9:8] == e;
     assign mem_en[e] = run[e] || (mem_host && (wr || rd));
     assign mem_we[e] = !run[e] && wr;
@@ -71,22 +71,22 @@ module tt_um_gdaley_duet (
     duet_engine eng (.clk, .rst_n(rstn), .run(run[e]), .role, .od, .mval, .mmask, .tmo, .lose_b, .lcfg, .poly0, .poly1, .res0, .res1, .pc, .ir(mem_q[e]), .pinsx(lpx), .pinsy(lpy), .dx, .ox, .dy, .oy,
       .tx_data(txd), .tx_valid(txv), .tx_pop, .tx_flush, .rx_data(rxi), .rx_push, .rx_full(rxf), .live, .halted, .lost, .timeout, .ovf);
     wire flush = sel && addr[3:0] == 4'd0 && wdata[8];
-    duet_fifo #(.W(10), .L(4)) txq (.clk, .rst_n(rstn), .flush(flush | tx_flush), .push(sel && addr[3:0] == 4'd5), .pop(tx_pop), .din(wdata[9:0]), .dout(txd), .valid(txv), .full(txf), .level(txl));
-    duet_fifo #(.W(11), .L(4)) rxq (.clk, .rst_n(rstn), .flush(flush), .push(rx_push), .pop(rd_done && space == 3'd1 && he == e && addr[3:0] == 4'd6), .din(rxi), .dout(rxo), .valid(rxv), .full(rxf), .level(rxl));
+    duet_fifo #(.W(10), .L(3)) txq (.clk, .rst_n(rstn), .flush(flush | tx_flush), .push(sel && addr[3:0] == 4'd5), .pop(tx_pop), .din(wdata[9:0]), .dout(txd), .valid(txv), .full(txf), .level(txl));
+    duet_fifo #(.W(11), .L(3)) rxq (.clk, .rst_n(rstn), .flush(flush), .push(rx_push), .pop(rd_done && space == 3'd1 && he == e && addr[3:0] == 4'd6), .din(rxi), .dout(rxo), .valid(rxv), .full(rxf), .level(rxl));
     assign rxw[e] = rxv ? {1'b1, 20'd0, rxo} : 32'd0;
-    assign st[e]  = {8'd0, rxl, txl, ovf, timeout, lost, halted, live, pc};
+    assign st[e]  = {10'd0, rxl, txl, ovf, timeout, lost, halted, live, pc};
     assign want[e] = rxv | halted | timeout | ovf | lost;
 
-    wire [15:0] lo [0:15], hi [0:15];
-    for (l = 0; l < 8; l = l + 1) begin : lpin
+    wire [7:0] lo [0:15], hi [0:15];
+    for (l = 0; l < 4; l = l + 1) begin : lpin
       wire [3:0] m = map[4*l +: 4];
       wire [3:0] n = mapy[4*l +: 4];
       assign lpx[l] = p2[m]; assign lpy[l] = p2[n];
       for (p = 0; p < 16; p = p + 1) begin : x
         assign lo[p][l]   = ox[l] && !dx[l] && m == p;
         assign hi[p][l]   = ox[l] &&  dx[l] && m == p;
-        assign lo[p][8+l] = oy[l] && !dy[l] && n == p;
-        assign hi[p][8+l] = oy[l] &&  dy[l] && n == p;
+        assign lo[p][4+l] = oy[l] && !dy[l] && n == p;
+        assign hi[p][4+l] = oy[l] &&  dy[l] && n == p;
       end
     end
     for (p = 0; p < 16; p = p + 1) begin : r

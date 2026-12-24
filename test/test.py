@@ -55,10 +55,10 @@ async def i2c_three_roles(dut):
     await h.tx(0,0x52<<1,0x12,0x34,(2,255),0x52<<1|1,0,255); await h.run(7); await Timer(200,'us'); task.cancel()
     want=['S',(0xa4,0),(0x12,0),(0x34,0),'S',(0xa5,0),(0xde,0),(0xad,1),'P']
     assert decoders.i2c(tr)==want,decoders.i2c(tr)
-    rx=[(5,0),(0,0xa4),(0,0x12),(0,0x34),(5,0),(0,0xa5),(0,0xde),(0,0xad),(6,0)]
+    rx=[(5,0),(0,0xa4),(0,0x12),(0,0x34),(5,0),(0,0xa5),(0,0xde),(0,0xad)]
     for e in(0,1,2):
         g=await h.rx(e); st=(await h.rd(1,e<<4|7))[0]; assert g==rx,(e,g); dut._log.info(f'engine {e}: {[hex(b) for t,b in g if t==0]} status {st:08x}')
-        assert st>>10&15==0    # no halt, lost, timeout or overflow
+        assert st>>10&15==8    # the ninth record (STOP) does not fit an 8-deep queue, and that is reported
 @cocotb.test()
 async def i2c_wrong_address(dut):
     h=await boot(dut); p=load('i2c')
@@ -109,7 +109,7 @@ async def uart_and_i2c_together(dut):
 async def can_arbitration(dut):
     """Two talkers, a listener and a monitor on one CAN bus, all from one image."""
     h=await boot(dut); p=load('can',T=60,S=42)
-    for e,r in((0,A),(1,A),(2,B),(3,M)): await h.setup(e,p,r|4,(0,),line=((8,5|8),(9,0x4599<<17)))
+    for e,r in((0,A),(1,A),(2,B),(3,M)): await h.setup(e,p,r|4,(0,),line=((8,5|8),(9,0x4599<<1)))
     await h.tx(0,0x2a7>>3,(7<<5)|0,2<<6,0xde,0xad); await h.tx(1,0x2a5>>3,(5<<5)|0,3<<6,0,255,0x5a)
     tr,task=record(dut,lambda v:v&1); await h.run(15); await Timer(110,'us'); task.cancel()
     assert decoders.can(tr,60)==[(0x2a5,[0,255,0x5a],'ok','ack')],decoders.can(tr,60)
@@ -117,9 +117,9 @@ async def can_arbitration(dut):
     assert [(await h.rd(1,e<<4|7))[0]>>11&1 for e in range(4)]==[1,0,0,0]
 @cocotb.test()
 async def overflow_is_reported(dut):
-    h=await boot(dut); p=load('uart',T=20); await h.setup(0,p,A,(6,)); await h.setup(1,p,B,(6,)); await h.tx(0,*range(10)); await h.run(3)
-    await Timer(40,'us'); await h.tx(0,*range(10,18)); await Timer(40,'us'); assert (await h.rd(1,1<<4|7))[0]>>13&1==1
-    assert [b for t,b in await h.rx(1,16)]==list(range(16))
+    h=await boot(dut); p=load('uart',T=20); await h.setup(0,p,A,(6,)); await h.setup(1,p,B,(6,)); await h.tx(0,*range(5)); await h.run(3)
+    await Timer(25,'us'); await h.tx(0,*range(5,10)); await Timer(25,'us'); assert (await h.rd(1,1<<4|7))[0]>>13&1==1
+    assert [b for t,b in await h.rx(1,16)]==list(range(8))
 @cocotb.test()
 async def on_chip_bus(dut):
     """Controller and target talk over the internal wires. No external parts, and no pin moves."""
@@ -133,15 +133,15 @@ async def reload_does_not_disturb(dut):
     """Engine 3 is stopped, rewritten and restarted twice while engine 0 sends. Engine 0's edges must not move by one clock."""
     edges=[]
     for busy in(False,True):
-        h=await boot(dut); u=load('uart',T=60); await h.setup(0,u,A,(6,)); await h.setup(3,load('uart',T=20),A,(7,)); await h.tx(0,*b'live reload ok!'); await h.tx(3,1,2,3)
+        h=await boot(dut); u=load('uart',T=60); await h.setup(0,u,A,(6,)); await h.setup(3,load('uart',T=20),A,(7,)); await h.tx(0,*b'reload!!'); await h.tx(3,1,2,3)
         tr,task=record(dut,lambda v:v>>6&1); await h.run(1 if not busy else 9)
         if busy:
             for n in('spi','i2c'):
                 await h.run(1); q=load(n)
                 await h.setup(3,q,A,(2,3,4,5)); await h.run(9)
         await Timer(200,'us'); task.cancel(); e=[i for i in range(1,len(tr)) if tr[i]!=tr[i-1]]; edges.append([x-e[0] for x in e])
-        assert decoders.uart([1]*9+tr,60)==list(b'live reload ok!')
-    assert edges[0]==edges[1] and len(edges[0])>60
+        assert decoders.uart([1]*9+tr,60)==list(b'reload!!')
+    assert edges[0]==edges[1] and len(edges[0])>30
 @cocotb.test()
 async def host_speed(dut):
     """The host port at its rated limit, clk / 10."""

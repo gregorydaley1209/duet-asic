@@ -7,7 +7,7 @@ from duet.asm import load
 from test_more import sigrok
 A,B,M,Z=0,1,2,3;P0=16667
 def rig(R,p,k,ppm=20000,od=None,**bk):
-    mk=lambda role,x,y=range(8),**kk: Node(Engine(p['words'],role,od=p['od'],depth=64,**k,**kk),round(P0*(1+R.uniform(-ppm,ppm)/1e6)),R.randrange(P0),x,y)
+    mk=lambda role,x,y=range(4),**kk: Node(Engine(p['words'],role,od=p['od'],depth=64,**k,**kk),round(P0*(1+R.uniform(-ppm,ppm)/1e6)),R.randrange(P0),x,y)
     X=[0,1,2,3];Y=[4,5,6,7]; return [mk(A,X),mk(B,Y,**bk),mk(Z,X,Y)]
 got=lambda n,t=0:[y for s,y in n.e.rx if s==t]
 bit=lambda tr,*b:[tuple(v>>i&1 for i in b) for v in tr]
@@ -37,7 +37,7 @@ def test_spi_relay(mode):
 def test_swd_change_data_and_fix_parity(seed):
     """Change one byte of a 32-bit read. The parity bit must be right on both sides, though it differs.
     A tool that samples on the falling clock edge needs the slower clock when a relay is in line."""
-    R=random.Random(seed);p=load('swd',H=80 if seed<2 else 40);n=rig(R,p,dict(poly0=1<<31));d=[R.randrange(256) for _ in range(4)];new=d[2]^1<<R.randrange(8)
+    R=random.Random(seed);p=load('swd',H=80 if seed<2 else 40);n=rig(R,p,dict(poly0=1<<15));d=[R.randrange(256) for _ in range(4)];new=d[2]^1<<R.randrange(8)
     n[0].e.tx=[(0,0xa5)];n[1].e.tx=[(0,1)]+[(0,x) for x in d]
     n[2].e.tx=[(0,0),(0,0),(0,0),(0,0),(1,new)];b=Board(n);tr=b.run(240*10**6,20000);e=d[:];e[2]=new
     assert not b.fight and got(n[1])==d and got(n[0])==e and (6,0) in n[0].e.rx and (6,0) in n[1].e.rx,(d,e,n[0].e.rx,n[1].e.rx)
@@ -51,7 +51,7 @@ def test_uart_relay():
 @pytest.mark.parametrize('seed',range(8))
 def test_can_relay(seed,T):
     """Passed, not altered: the talker is on side X, the listener on side Y acknowledges back through the relay."""
-    R=random.Random(seed);p=load('can',T=T,S=T*7//10);n=rig(R,p,dict(stuff=5,same=1,poly0=0x4599<<17),ppm=2000);i=R.randrange(2032);d=[R.choice([0,255,R.randrange(256)]) for _ in range(R.randrange(9))]
+    R=random.Random(seed);p=load('can',T=T,S=T*7//10);n=rig(R,p,dict(stuff=5,same=1,poly0=0x4599<<1),ppm=2000);i=R.randrange(2032);d=[R.choice([0,255,R.randrange(256)]) for _ in range(R.randrange(9))]
     n[0].e.tx=[(0,i>>3),(0,(i&7)<<5|len(d)>>2),(0,(len(d)&3)<<6)]+[(0,x) for x in d];tr=Board(n).run(330*10**6*T//120,P0)
     for pin in(0,4): assert decoders.can([v>>pin&1 for v in tr],T)[:1]==[(i,d,'ok','ack')],pin
     for x in n: assert got(x)==d and got(x,3)[0]&1==0

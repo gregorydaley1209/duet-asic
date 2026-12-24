@@ -31,7 +31,7 @@ def test_spi(h):
 def test_uart(pct):
     p=load('uart',T=100);msg=[0x55,0,0xff,0xa5,0x31];a=Node(Engine(p['words'],A,od=0),P0,5);b=Node(Engine(p['words'],B,od=0),round(P0*(1+pct/100)),900)
     a.e.tx=[(0,x) for x in msg];Board([a,b]).run(120*10**6); assert [y for t,y in b.e.rx if t==0]==msg
-CAN=dict(lose=B,stuff=5,same=1,poly0=0x4599<<17,mask=0)
+CAN=dict(lose=B,stuff=5,same=1,poly0=0x4599<<1,mask=0)
 def frame(i,data): return [(0,i>>3),(0,(i&7)<<5|len(data)>>2),(0,(len(data)&3)<<6)]+[(0,x) for x in data]
 @pytest.mark.parametrize('T',[60,120])
 @pytest.mark.parametrize('seed',range(25))

@@ -32,7 +32,7 @@ def test_spi_modes(mode):
             h=[int(z.split()[-1],16) for z in t.split('\n') if z]; assert sorted(h)==sorted(want),t
 @pytest.mark.parametrize('seed',range(12))
 def test_swd(seed):
-    R=random.Random(seed);p=load('swd');n=[node(R,p,r,20000,poly0=1<<31) for r in(A,B,M)];rd=R.random()<.5;d=[R.randrange(256) for _ in range(4)];ap,ad=R.getrandbits(1),R.randrange(4)
+    R=random.Random(seed);p=load('swd');n=[node(R,p,r,20000,poly0=1<<15) for r in(A,B,M)];rd=R.random()<.5;d=[R.randrange(256) for _ in range(4)];ap,ad=R.getrandbits(1),R.randrange(4)
     req=1|ap<<1|rd<<2|ad<<3|((ap+rd+(ad&1)+(ad>>1))&1)<<5|1<<7
     n[0].e.tx=[(0,req)]+([] if rd else [(0,x) for x in d]);n[1].e.tx=[(0,1)]+([(0,x) for x in d] if rd else [])
     b=Board(n);tr=b.run(60*10**6,20000);assert not b.fight
@@ -42,9 +42,9 @@ def test_swd(seed):
         assert f'{w:08x}' in t.lower() and 'OK' in t,t
 @pytest.mark.parametrize('ack',[2,4])
 def test_swd_refused(ack):
-    R=random.Random(ack);p=load('swd');n=[node(R,p,r,1000,poly0=1<<31) for r in(A,B,M)];n[0].e.tx=[(0,0xa5)];n[1].e.tx=[(0,ack)];Board(n).run(20*10**6)
+    R=random.Random(ack);p=load('swd');n=[node(R,p,r,1000,poly0=1<<15) for r in(A,B,M)];n[0].e.tx=[(0,0xa5)];n[1].e.tx=[(0,ack)];Board(n).run(20*10**6)
     for x in n: assert [t for t,_ in x.e.rx]==[1,2] and x.e.rx[1][1]&7==rev(ack,3),x.e.rx
-USB=dict(nrzi=1,stuff=6,ones=1,inv=1,poly0=5<<27,poly1=0x8005,res1=0x800d,tmo=18*40)
+USB=dict(nrzi=1,stuff=6,ones=1,inv=1,poly0=5<<11,poly1=0x8005,res1=0x800d,tmo=18*40)
 def pkt(pid,data): return [(0,pid)]+[(0,x) for x in data]+[(2,0),(2,0),(3,0)]
 def usb(R,kind,ad,ep,data,right=True,ppm=5000,nak=False):
     p=load('usb_ls');dev=ad if right else ad^5
@@ -93,7 +93,7 @@ def test_sigrok_uart():
     t=sigrok(Board(n).run(450*10**6,100000),{0:'d'},100000,['-P','uart:rx=d:baudrate=115200','-A','uart=rx-data']);assert bytes(int(x.split()[-1],16) for x in t.split('\n') if x)==msg
 @pytest.mark.parametrize('T,rate',[(120,500000),(60,1000000)])
 def test_sigrok_can(T,rate):
-    R=random.Random(2);p=load('can',T=T,S=T*7//10);k=dict(lose=B,stuff=5,same=1,poly0=0x4599<<17);n=[node(R,p,r,1000,**k) for r in(A,B,M)]
+    R=random.Random(2);p=load('can',T=T,S=T*7//10);k=dict(lose=B,stuff=5,same=1,poly0=0x4599<<1);n=[node(R,p,r,1000,**k) for r in(A,B,M)]
     n[0].e.tx=[(0,0x2a5>>3),(0,5<<5),(0,3<<6),(0,0xff),(0,0),(0,0x5a)]
     t=sigrok(Board(n).run(300*10**6*T//120,P0//1000*1000),{0:'d'},16000,['-P',f'can:can_rx=d:nominal_bitrate={rate}','-A','can'])
     assert 'Identifier: 677 (0x2a5)' in t and 'CRC-15 sequence' in t and 'ACK slot: ACK' in t and 'rror' not in t and 'Data byte 2: 0x5a' in t,t

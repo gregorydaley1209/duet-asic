@@ -49,7 +49,7 @@ def assemble(text,params=None):
             lab[l[:-1]]=len(prog)
         else: prog.append((n,l))
     if len(prog)>256: raise AsmError('program longer than 256 words')
-    if len(pins)>8: raise AsmError('more than 8 logical pins')
+    if len(pins)>4: raise AsmError('more than 4 logical pins')
     words=[]
     for n,l in prog:
         try:

@@ -9,7 +9,7 @@ D=pathlib.Path(__file__).parent.parent/'demo'
 def test_js_matches_model(sensor,change):
     p=load('i2c');js=f"const m=require({json.dumps(str(D/'engine.js'))});const r=m.simulate({json.dumps(dict(words=p['words'],od=p['od']))},{sensor},{json.dumps(change)});console.log(JSON.stringify(r))"
     r=json.loads(subprocess.run(['node','-e',js],capture_output=True,text=True,check=True).stdout)
-    mk=lambda role,x,y,per,ph,**k: Node(Engine(p['words'],role,od=p['od'],**k),per,ph,x+[7]*6,y+[7]*6)
+    mk=lambda role,x,y,per,ph,**k: Node(Engine(p['words'],role,od=p['od'],**k),per,ph,x+[7]*2,y+[7]*2)
     n=[mk(0,[0,1],[0,1],16667,0),mk(1,[2,3],[2,3],16850,5000,match=0x90,mask=0xfe),mk(3,[0,1],[2,3],16500,9000)]
     n[0].e.tx=[(0,0x91),(0,255)];n[1].e.tx=[(0,sensor)];n[2].e.tx=[] if change is None else [(0,0),(1,change)]
     b=Board(n);tr=[];lv=b.level

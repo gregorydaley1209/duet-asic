@@ -1,6 +1,6 @@
 ; ARM Serial Wire Debug. Role A is the debug probe, role B the target.
 ; The probe changes data while the clock is low; the target changes data just after the clock rises.
-; Config: CRC polynomial 0x80000000, start at zero. That makes the CRC unit a parity bit.
+; Config: CRC polynomial 0x8000, start at zero. That makes the CRC unit a parity bit.
 ; Host bytes for A: request (LSB first on the wire), then 4 data bytes for a write.
 ; Host bytes for B: ACK (1 = OK, 2 = WAIT, 4 = FAULT), then 4 data bytes for a read.
 .param H 20             ; half clock period, at least 15

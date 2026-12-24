@@ -1,6 +1,6 @@
 ; USB low speed, 1.5 Mbit/s: whole IN, OUT and SETUP transactions. Role A is the host, role B the device.
 ; Config: NRZI, stuff after 6 ones, CRC starts at ones and is inverted.
-;   poly0 = 0x05 << 27 (token CRC-5), poly1 = 0x8005 (data CRC-16), remainders 0 and 0x800D.
+;   poly0 = 0x05 << 11 (token CRC-5), poly1 = 0x8005 (data CRC-16), remainders 0 and 0x800D.
 ;   match = device address, bit-reversed, mask 0xFE. The timeout must be about 18 bit times.
 ; Host items for A: one "go" item, PID, address | endpoint << 7, endpoint >> 1, then for OUT / SETUP a data packet.
 ; Data packet items (either side): PID, bytes..., two items with select 2 (CRC bytes), one with select 3 (end).

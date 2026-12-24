@@ -18,21 +18,22 @@ def rnd_word(R):
     if op==5 and R.random()<.7: x&=~(1<<24)
     return x
 async def go(dut,words,R,clocks,role,od,mv,mm,tmo,cover,echo=False):
-    kw=dict(lose=R.choice([1,2]),stuff=R.choice([0,0,2,3,5]),same=R.getrandbits(1),nrzi=R.getrandbits(1),inv=R.getrandbits(1),ones=R.getrandbits(1),poly0=R.getrandbits(32),poly1=R.getrandbits(16),res0=R.choice([0,R.getrandbits(16)]),res1=0)
+    od&=15
+    kw=dict(lose=R.choice([1,2]),stuff=R.choice([0,0,2,3,5]),same=R.getrandbits(1),nrzi=R.getrandbits(1),inv=R.getrandbits(1),ones=R.getrandbits(1),poly0=R.getrandbits(16),poly1=R.getrandbits(16),res0=R.choice([0,R.getrandbits(16)]),res1=0)
     dut.lose_b.value=int(kw['lose']==1); dut.lcfg.value=kw['stuff']|kw['same']<<3|kw['nrzi']<<4|kw['inv']<<5|kw['ones']<<6
     for k in('poly0','poly1','res0','res1'): getattr(dut,k).value=kw[k]
     m=Engine(words,role,od,mv,mm,tmo,depth=8,**kw); mem=m.mem
     dut.run.value=0; dut.role.value=role; dut.od.value=od; dut.mval.value=mv; dut.mmask.value=mm; dut.tmo.value=tmo
-    dut.tx_valid.value=0; dut.tx_data.value=0; dut.rx_full.value=0; dut.ir.value=0; dut.pinsx.value=255; dut.pinsy.value=255
+    dut.tx_valid.value=0; dut.tx_data.value=0; dut.rx_full.value=0; dut.ir.value=0; dut.pinsx.value=15; dut.pinsy.value=15
     async def tick():
         dut.clk.value=1; await Timer(1,'ns'); dut.clk.value=0; await Timer(1,'ns')
-    await tick(); dut.run.value=1; pins=255; py=255; ir=0; full=False
+    await tick(); dut.run.value=1; pins=15; py=15; ir=0; full=False
     for c in range(clocks):
         if echo:
-            (a,b),(c2,d2)=m.outputs(pins,py); q1,q2=(a&b|~b)&255,(c2&d2|~d2)&255
+            (a,b),(c2,d2)=m.outputs(pins,py); q1,q2=(a&b|~b)&15,(c2&d2|~d2)&15
             pins=pins^(R.random()<.1) if m.relay else q1^(R.random()<.02); py=py^(R.random()<.1) if m.relay else q2
-        elif R.random()<.15: pins^=1<<R.randrange(8)
-        if R.random()<.15: py^=1<<R.randrange(8)
+        elif R.random()<.15: pins^=1<<R.randrange(4)
+        if R.random()<.15: py^=1<<R.randrange(4)
         if R.random()<.1 and len(m.tx)<8: m.tx.append((R.randrange(4),R.getrandbits(8)))
         if R.random()<.05: full=not full
         if not full: m.rx=[]
@@ -71,7 +72,7 @@ async def real_programs(dut):
 async def timer_saturates(dut):
     """Idle past 65,536 clocks: the timer must stick at its maximum, not wrap (a wrap would mistime the next edge)."""
     dut.clk.value=0; dut.rst_n.value=0; dut.run.value=0; await Timer(5,'ns'); dut.rst_n.value=1
-    dut.role.value=2; dut.tmo.value=0; dut.pinsx.value=255; dut.pinsy.value=255; dut.ir.value=1<<28; dut.lcfg.value=0; dut.tx_valid.value=0; dut.rx_full.value=0   # EDGE A pin0 0, as a monitor
+    dut.role.value=2; dut.tmo.value=0; dut.pinsx.value=15; dut.pinsy.value=15; dut.ir.value=1<<28; dut.lcfg.value=0; dut.tx_valid.value=0; dut.rx_full.value=0   # EDGE A pin0 0, as a monitor
     async def tick(n):
         for _ in range(n): dut.clk.value=1; await Timer(1,'ns'); dut.clk.value=0; await Timer(1,'ns')
     await tick(1); dut.run.value=1; await tick(65535); assert int(dut.t.value)==65535
@@ -89,4 +90,4 @@ def line_program(R):
 async def line_programs(dut):
     """The bus answers with what the engine drives, plus noise."""
     R=random.Random(SEED+2); dut.clk.value=0; dut.rst_n.value=0; dut.run.value=0; await Timer(5,'ns'); dut.rst_n.value=1; seen=set()
-    for i in range(N//4): await go(dut,line_program(R),R,900,R.choice([0,0,1,2,3,3]),R.choice([0,255]),0,0,0,seen,echo=True)
+    for i in range(N//4): await go(dut,line_program(R),R,900,R.choice([0,0,1,2,3,3]),R.choice([0,15]),0,0,0,seen,echo=True)
