@@ -23,7 +23,7 @@ jobs:
       - run: |
           gh run download $RUN -n tt_submission -D sub
           gh run download $RUN -n gds_render -D site
-          cp sub/*.oas site/tinytapeout.oas; cp sub/*.gds site/tinytapeout.gds
+          cp $(find sub -name "*.oas") site/tinytapeout.oas; cp $(find sub -name "*.gds") site/tinytapeout.gds
           mkdir site/demo; cp demo/index.html site/demo/
           pip install --break-system-packages pillow
           python3 -c "from PIL import Image; import glob; Image.MAX_IMAGE_PIXELS=None; i=Image.open(glob.glob('site/*.png')[0]).convert('RGB'); i.thumbnail((1400,1400)); i.save('site/layout.jpg',quality=82)"

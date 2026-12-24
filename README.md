@@ -29,6 +29,9 @@ talking. A Duet program already says so. **No protocol here has a relay program.
 
 [**Live demo**](https://gregorydaley1209.github.io/duet-asic/demo/) (the engine in your browser) · [Write-up](docs/writeup.md) · [New protocols on finished hardware](docs/new-protocols.md) · [**Try your own protocol**](docs/try-it.md) · [Instruction set](docs/isa.md) · [Datasheet](docs/info.md) · [Host driver](sw/duet/host.py)
 
+It is a tool for testing and debugging your own devices: see both sides of a bus, or give a controller a value that the real
+sensor would rarely produce.
+
 ## Protocols the chip was designed around
 
 | Program | Words | A / B / monitor | Relay | Read back by sigrok |
