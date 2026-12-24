@@ -18,8 +18,8 @@ A Duet instruction says what happens on a wire and **who owns it**. Load the sam
 The relay is the point of the design. A box spliced into a two-way wire has to know, for every bit, which side is
 talking. A Duet program already says so. **No protocol here has a relay program. They all have a relay role.**
 
-> Status: simulation and synthesis only. The first layout was too dense to route; a smaller version is
-> being laid out now. Nothing has been tested on hardware.
+> Status: laid out by GitHub Actions with no timing, routing or LVS errors, and it passes Tiny Tapeout's precheck. The
+> chip tests also pass on the gate-level netlist. Slow corner: 66 MHz. Nothing has been tested on hardware.
 
 [Write-up](docs/writeup.md) · [Interactive demo](demo/) (open `demo/index.html` in a browser) · [Instruction set](docs/isa.md) · [Datasheet](docs/info.md)
 
@@ -29,7 +29,7 @@ talking. A Duet program already says so. **No protocol here has a relay program.
 |---|---|---|---|---|
 | [UART](sw/programs/uart.duet) | 29 | yes | yes | yes |
 | [SPI modes 0, 2](sw/programs/spi.duet) and [1, 3](sw/programs/spi_cpha1.duet) | 26 each | yes | yes | yes |
-| [I2C](sw/programs/i2c.duet), arbitration, repeated START, clock stretching | 61 | yes | yes | yes |
+| [I2C](sw/programs/i2c.duet), arbitration, repeated START, clock stretching (also through the relay) | 61 | yes | yes | yes |
 | [CAN 2.0A](sw/programs/can.duet), arbitration, CRC, up to 1 Mbit/s | 70 | yes | pass only | yes |
 | [SWD](sw/programs/swd.duet), hardware parity | 81 | yes | yes | yes |
 | [USB low speed](sw/programs/usb_ls.duet), IN / OUT / SETUP transactions | 189 | yes | pass only | yes |

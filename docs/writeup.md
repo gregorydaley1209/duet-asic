@@ -54,8 +54,22 @@ edge of a running UART with and without its neighbour being stopped, rewritten a
 CRC, bit stuffing, NRZI and clock recovery are hardware, and all of their state is computed from the *sampled* bus. Every
 role therefore holds the same values and knows when the next bit is a stuff bit.
 
-The first layout attempt failed: the design was too dense to route on the three signal layers. The version here is
+**Layout.** The first attempt failed: the design was too dense to route on the three signal layers. The version here is
 about a third smaller, from four logical pins per engine instead of eight, 16-bit CRCs instead of 32, and shorter queues.
+It routes cleanly in 8x4 tiles at 43% utilisation:
+
+| | |
+|---|---|
+| Speed, slow corner (1.08 V, 125 C) | 66 MHz, for a 60 MHz target. The slowest path starts at the SRAM |
+| Setup, hold, routing, antenna and LVS errors | 0 |
+| Tiny Tapeout precheck | passes |
+| All chip tests on the netlist extracted from the layout flow, without wire delays | pass |
+| Power, tool estimate at 1.2 V | 11 mW |
+
+The tool's voltage-drop report does not run with this SRAM (see `src/config.json`). As a bound instead: a full-height
+Metal4 stripe is 703 um long and 2.1 um wide, about 34 ohms, and there are at least 38 per supply. If the whole 9.5 mA
+were drawn at the far end of stripes fed from one side only, the drop would be about 9 mV per supply. This is an average
+figure. It does not cover current peaks at the clock edge.
 
 ## How it was checked
 
@@ -118,7 +132,7 @@ Private and later entries may differ.
 
 ## Known limitations
 
-- No layout, no FPGA run, no silicon. Pad delay is not modelled.
+- No FPGA run and no silicon. Pad delay is not modelled. Voltage drop is estimated by hand, not simulated.
 - CAN: no active error frames. 29-bit frames are skipped, not received.
 - USB: no bus reset, SOF, PRE or automatic data toggle. The host software supplies the PIDs.
 - I2C: 7-bit addresses. A controller that loses arbitration drops its queue, and its host must queue it again.
