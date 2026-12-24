@@ -1,5 +1,7 @@
 # Duet
 
+![gds](../../actions/workflows/gds.yaml/badge.svg) ![test](../../actions/workflows/test.yaml/badge.svg) ![proofs](../../actions/workflows/proofs.yaml/badge.svg) ![power](../../actions/workflows/power.yaml/badge.svg) ![docs](../../actions/workflows/docs.yaml/badge.svg)
+
 **A protocol chip where one program is the controller, the target, the monitor, and the box in the middle.**
 
 Entry for the [Jane Street protocol emulator ASIC competition](https://blog.janestreet.com/protocol-emulator-asic-competition/),
@@ -16,14 +18,18 @@ A Duet instruction says what happens on a wire and **who owns it**. Load the sam
 | **Relay** | sits between an A and a B, passes every bit in the right direction, and can replace bytes on the way |
 
 The relay is the point of the design. A box spliced into a two-way wire has to know, for every bit, which side is
-talking. A Duet program already says so. **No protocol here has a relay program. They all have a relay role.**
+talking. A Duet program already says so. **No protocol here has a relay program. It is the same program in another role.**
+
+![One I2C read, seen on both sides of the relay. The sensor answers 18, the controller reads 64, and both sides see a correct transfer.](docs/relay.svg)
+
+*One I2C read, from the simulation ([script](docs/make_figure.py)). Three engines, one program, three roles.*
 
 > Status: laid out by GitHub Actions with no timing, routing or LVS errors, and it passes Tiny Tapeout's precheck. The
 > chip tests also pass on the gate-level netlist. Slow corner: 66 MHz. Nothing has been tested on hardware.
 
-[Write-up](docs/writeup.md) · [Interactive demo](demo/) (open `demo/index.html` in a browser) · [Instruction set](docs/isa.md) · [Datasheet](docs/info.md)
+[**Live demo**](https://gregorydaley1209.github.io/duet-asic/demo/) (the engine in your browser) · [Write-up](docs/writeup.md) · [New protocols on finished hardware](docs/new-protocols.md) · [Instruction set](docs/isa.md) · [Datasheet](docs/info.md) · [Host driver](sw/duet/host.py)
 
-## Protocols
+## Protocols the chip was designed around
 
 | Program | Words | A / B / monitor | Relay | Read back by sigrok |
 |---|---|---|---|---|
@@ -34,10 +40,20 @@ talking. A Duet program already says so. **No protocol here has a relay program.
 | [SWD](sw/programs/swd.duet), hardware parity | 81 | yes | yes | yes |
 | [USB low speed](sw/programs/usb_ls.duet), IN / OUT / SETUP transactions | 189 | yes | pass only | yes |
 
+## Protocols it was not designed for
+
+After the last hardware change, we [published a list](docs/new-protocols.md) of sixteen more protocols, and only then wrote
+programs for them. The RTL and the assembler did not change.
+
+- **15 of 16 work** as controller, target and monitor, read back by sigrok: JTAG, PS/2, 1-Wire, MDIO, LIN, DMX512, WS2812,
+  NEC, RC-5, DALI, HDMI-CEC, Wiegand, Microwire, I2S and SWIM. Most programs have fewer than 60 words.
+- **14 of 16 also work through the relay**, again without a line written for it.
+- S/PDIF is too fast for the host port, and 1-Wire cannot pass a relay. The [list](docs/new-protocols.md) says why.
+
 ## Run it
 
     cd test && pip install -r requirements.txt        # also needs iverilog; sigrok-cli and yosys + z3 are optional
-    PYTHONPATH=../sw python3 -m pytest test_relay.py test_roles.py test_more.py test_demo.py   # every role, each chip on its own mismatched clock
+    PYTHONPATH=../sw python3 -m pytest test_relay.py test_roles.py test_more.py test_new.py test_demo.py   # every role, each chip on its own mismatched clock
     make                                              # the whole chip through its pins
     make -f Makefile.engine                           # RTL against the reference model, every register, every clock
     python3 mutate.py                                 # plant bugs in the RTL; every one must be caught

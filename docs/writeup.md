@@ -25,8 +25,12 @@ written for the job.
 A Duet engine in the relay role runs the ordinary I2C program. Each instruction already names the owner of the bit, and
 that is the direction. The relay has two pin maps, one per side, and forwards each pin from its owner's side.
 
-The host can queue one item per byte: pass it, or replace it. In the tests, a target answers one value, the controller
-receives another, and both see a correctly acknowledged transfer. With SWD, changing a byte also changes the parity bit.
+The host can queue one item per byte: pass it, or replace it. Below, a sensor answers 18, the controller reads 64, and both
+see a correctly acknowledged transfer.
+
+![One I2C read on both sides of the relay](relay.svg)
+
+ With SWD, changing a byte also changes the parity bit.
 The relay computes its CRC over the bits it sent, so it corrects the parity bit without being told.
 
 **Slow targets.** An I2C target may hold the clock low to buy time. Through a plain repeater the controller would not
@@ -44,6 +48,23 @@ Limits:
   bits. CAN was tested with the talker on side X only.
 - Each relay adds a few clocks of delay each way, so the bus must run slower. SWD works at a half period of 40 clocks. A
   tool that samples on the falling clock edge needed 80.
+
+## Can it learn a new protocol?
+
+A programmable chip should run protocols its designer did not think of. To test that fairly, we finished the hardware
+first. Then we [published a list](new-protocols.md) of sixteen more protocols, and only after that wrote programs for them.
+The RTL and the assembler did not change. The commit history shows the order.
+
+- **Fifteen of sixteen work** as controller, target and monitor. sigrok reads the wires. Most programs have fewer than 60
+  words; WS2812 needs 10, JTAG 14.
+- **Fourteen also work through the relay.** Nobody wrote a relay for them. That is the claim of this design, tested on
+  programs that did not exist when the relay was built.
+- Six can also have their data changed on the way (JTAG, MDIO, LIN, DMX512, Microwire, I2S).
+- Two things failed. S/PDIF needs more data than the host port can carry. 1-Wire cannot pass a relay, because both sides
+  hold the wire at the same moment, so no single owner exists.
+
+The test also showed what is missing. A Manchester mode and a way to replace a pulse, not only a level, would be the first
+additions to a next version.
 
 ## The chip
 
@@ -67,10 +88,10 @@ It routes cleanly in 8x4 tiles at 45% utilisation:
 | All chip tests on the netlist extracted from the layout flow, without wire delays | pass |
 | Power, tool estimate at 1.2 V | 11 mW |
 
-The tool's voltage-drop report does not run with this SRAM (see `src/config.json`). As a bound instead: a full-height
-Metal4 stripe is 703 um long and 2.1 um wide, about 34 ohms, and there are at least 38 per supply. If the whole 9.5 mA
-were drawn at the far end of stripes fed from one side only, the drop would be about 9 mV per supply. This is an average
-figure. It does not cover current peaks at the clock edge.
+LibreLane's voltage-drop report stops at this SRAM, because the outline marks a gap between two power columns as blocked
+where the layout has no metal. `scripts/ir_drop.py` runs the same analysis on the finished layout without that marking, and
+the `power` workflow repeats it after every layout. All power shapes are connected. The worst static drop is 2 mV per
+supply if current enters at one end of the stripes only, and 5 mV if every signal also switches every second clock.
 
 ## How it was checked
 
@@ -79,7 +100,7 @@ the important checks come from outside or attack the tests themselves.
 
 | Check | What it can catch |
 |---|---|
-| sigrok reads the wires for all seven programs | a protocol understood wrongly |
+| sigrok reads the wires for all 22 programs | a protocol understood wrongly |
 | decoders written from the standards, sharing no code with the chip | wire errors, and what sigrok does not report |
 | every chip on its own clock, up to 2% apart (5,000 ppm for USB, 2,000 for CAN) | timing that only works in lockstep |
 | RTL against the model: every register, every clock, thousands of random programs | RTL errors |
@@ -120,20 +141,24 @@ case where the model did not. On silicon, the USB device's default ACK would hav
   entries in this competition, run one program for every role, with a role register or role mask. Duet was designed
   without knowledge of them, but both were public first, and Janus already has a finished layout and FPGA runs. The role
   idea is not claimed as new here.
+- **[JS-ASIC](https://github.com/Parthiv191/JS-ASIC)**, an entry whose plan was public on November 2, also writes each
+  protocol once with owner labels and runs it in any role. It has 29 protocols, an FPGA demonstration and an on-chip fuzzer.
 - **[Chameleon](https://github.com/vignesh-nagarajan-vn/Chameleon-ASIC)**, another entry, sits in the middle of a live I2C
   bus and changes bytes under GDB, with a program written for that purpose. It handled clock stretching first, which is why ours now does too.
+  Its test of 37 protocols drawn by a rule is stricter than ours, where the list was picked by hand.
 - **Ng, Shyamsunder, Pham, Sampson and Laeufer, "Specifying Hardware Communication as Programs"**
   ([arXiv 2606.13659](https://arxiv.org/abs/2606.13659)) describes a language where one protocol program is both the
   driver and the monitor in hardware testing.
 - Multiparty session types and choreographies describe a conversation once and project it onto each participant.
 
 What we have not found elsewhere is the relay as a *role*: an unmodified protocol program that becomes an in-line
-interceptor because ownership gives the direction. We looked at about 27 public repositories on December 23, 2026.
+interceptor because ownership gives the direction. On December 24, 2026 we searched the README and datasheet page of 260
+public repositories, and read the closest ones. Several entries have an interceptor for one protocol, written as such.
 Private and later entries may differ.
 
 ## Known limitations
 
-- No FPGA run and no silicon. Pad delay is not modelled. Voltage drop is estimated by hand, not simulated.
+- No FPGA run and no silicon. Pad delay is not modelled. Gate-level tests run without wire delays.
 - CAN: no active error frames. 29-bit frames are skipped, not received.
 - USB: no bus reset, SOF, PRE or automatic data toggle. The host software supplies the PIDs.
 - I2C: 7-bit addresses. A controller that loses arbitration drops its queue, and its host must queue it again.

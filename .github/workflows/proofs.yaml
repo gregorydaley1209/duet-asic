@@ -1,0 +1,17 @@
+name: proofs
+on:
+  push:
+    paths: ['src/**.sv', 'formal/**', '.github/workflows/proofs.yaml']
+  workflow_dispatch:
+jobs:
+  proofs:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: {python-version: '3.11'}
+      - run: pip install yowasp-yosys z3-solver
+      - name: Roles stay in agreement; a monitor never drives
+        run: formal/run.sh
+      - name: The proofs fail when a bug is planted
+        run: python3 formal/mutate.py

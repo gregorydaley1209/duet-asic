@@ -35,8 +35,8 @@ a{color:inherit}
 <p>A controller asks a temperature sensor for a value over I2C. A Duet relay sits in the wire between them. All three run the <b>same 61-word program</b>, live in this page.</p>
 <div class="ends"><div><output class="n b" id="sent" for="sensor"></output><small>the sensor sent</small></div><div><span id="arrow" aria-hidden="true">→</span><small id="mode"></small></div><div><output class="n" id="got"></output><small>the controller received</small></div></div>
 <div class="ctl">
-<div><label for="sensor">Sensor reads <output id="so"></output></label><input type="range" id="sensor" min="0" max="99" value="21"></div>
-<div><label for="fake">Relay says <output id="fo"></output></label><input type="range" id="fake" min="0" max="99" value="91"></div>
+<div><label for="sensor">Sensor reads <output id="so"></output></label><input type="range" id="sensor" min="0" max="99" value="18"></div>
+<div><label for="fake">Relay says <output id="fo"></output></label><input type="range" id="fake" min="0" max="99" value="64"></div>
 <label class="chk"><input type="checkbox" id="on" checked> Let the relay change the byte</label>
 </div>
 <div class="scroll"><svg id="w" role="img" aria-label="I2C waveforms on both sides of the relay"></svg></div>

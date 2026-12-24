@@ -200,3 +200,29 @@ async def two_new_protocols_at_once(dut):
     for e in(0,1): assert await h.rx(e)==[(1,0x65),(2,0x62),(0,0xbe),(0,0xef)]
     for e in(2,3): assert await h.rx(e)==[(0,0x12),(0,0xff),(0,0x5a)]
     assert (await h.rd(2,1))[0]>>16&1==0
+@cocotb.test()
+async def host_driver(dut):
+    """sw/duet/host.py, the driver a user would run, over the real SPI pins: I2C with a relay that changes the reading."""
+    from cocotb.task import bridge,resume
+    from duet.host import Duet
+    h=await boot(dut)
+    @resume
+    async def spi(data):
+        h.u&=~4; dut.ui_in.value=h.u; await Timer(200,'ns'); out=[]
+        for b in data:
+            v=0
+            for i in range(7,-1,-1): v=v<<1|await h.bit(b>>i&1)
+            out.append(v)
+        await Timer(150,'ns'); h.u|=4; dut.ui_in.value=h.u; await Timer(300,'ns'); return bytes(out)
+    @resume
+    async def wait(us): await Timer(us,'us')
+    @bridge
+    def user():
+        c=Duet(spi); c.check(); p=load('i2c')
+        c.load(0,p,'A',(0,1)); c.load(1,p,'B',(2,3),match=0x48<<1,mask=0xfe); c.load(2,p,'relay',(0,1),other_side=(2,3),stretch=2); c.load(3,p,'monitor',(2,3))
+        c.send(1,18); c.send(2,0,(1,64)); c.send(0,0x91,255); assert c.status(0)['to_send']==2
+        c.run(1,2,3); c.run(0); wait(80)
+        assert c.receive(0)==[(5,0),(0,0x91),(0,64),(6,0)] and c.receive(1)==c.receive(3)==[(5,0),(0,0x91),(0,18),(6,0)]
+        s=c.status(3); assert s['received']==0 and not s['overflow'] and s['live']=='-' and not c.fight()
+        c.stop(0,1,2,3); assert c.read(2,0)==[0]
+    await user()
