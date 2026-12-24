@@ -26,6 +26,12 @@
   "PL_RESIZER_HOLD_SLACK_MARGIN": 0.1,
   "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.05,
 
+  "//rc": "Wire resistance (kOhm/um) and capacitance (pF/um) as extracted from routed CMOS5L layouts. The PDK's own figures give about half this capacitance, so drivers of long wires came out too small. Values from github.com/mrnathanhumphrey-droid/protocol-emulator-asic (Apache-2.0); two other entries publish similar ones.",
+  "LAYERS_RC": {"*": {"Metal2": {"res": 0.00051958, "cap": 0.0001607}, "Metal3": {"res": 0.00051698, "cap": 0.00019915}, "Metal4": {"res": 0.00050979, "cap": 0.00016009}}},
+  "SIGNAL_WIRE_RC_LAYERS": ["Metal2", "Metal3", "Metal4"],
+  "CLOCK_WIRE_RC_LAYERS": ["Metal2", "Metal3", "Metal4"],
+  "RUN_POST_GRT_DESIGN_REPAIR": 1,
+
   "//": "RUN_LINTER, LINTER_INCLUDE_PDK_MODELS - Disabling the linter is not recommended!",
   "RUN_LINTER": 1,
   "LINTER_INCLUDE_PDK_MODELS": 1,
