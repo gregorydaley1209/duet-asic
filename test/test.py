@@ -158,3 +158,21 @@ async def relay_on_the_chip(dut):
     two=lambda c,d: decoders.i2c([(v>>c&1,v>>d&1) for v in tr])
     assert two(3,2)==['S',(0x91,0),(0x15,1),'P'],two(3,2)
     assert two(1,0)==['S',(0x91,0),(0x5b,1),'P'],two(1,0)
+@cocotb.test()
+async def usb_low_speed(dut):
+    """One image: host, device and monitor at 1.5 Mbit/s. IN with data, OUT with its queue refilled mid-packet, IN refused."""
+    h=await boot(dut); dut.pull.value=0xfe; p=load('usb_ls'); r8=lambda x:int(f'{x:08b}'[::-1],2)
+    L=((8,0x76),(9,5<<11),(10,0x8005),(11,0x800d<<16))
+    for e,r in((0,A),(1,B),(2,M)): await h.setup(e,p,r,(0,1),match=r8(0x2b)>>1 if r==B else None,tmo=720,line=L)
+    adr=(0x2b|(3&1)<<7,3>>1); end=((2,0),(2,0),(3,0)); tr,task=record(dut,lambda v:(v&1,v>>1&1))
+    await h.tx(1,0x4b,0xff,0x7e,*end); await h.tx(0,0,0x69,*adr); await h.run(7); await Timer(150,'us')
+    got=[await h.rx(e) for e in range(3)]
+    for g in got: assert [b for t,b in g if t==2]==[0x69,0x4b,0xd2] and [b for t,b in g if t==0][:2]==[0xff,0x7e],got
+    await h.run(6); await h.tx(0,0,0xe1,*adr,0xc3,1,2,3); await h.run(7); await h.tx(0,4,*end); await Timer(120,'us')
+    got=[await h.rx(e) for e in range(3)]
+    for g in got: assert [b for t,b in g if t==0][:4]==[1,2,3,4],got
+    await h.run(6); await h.tx(0,0,0x69,*adr); await h.run(7); await Timer(90,'us'); task.cancel()
+    for e in range(3): assert [b for t,b in await h.rx(e) if t==2]==[0x69,0x5a]
+    d=decoders.usb(tr,40); assert all(x[2] for x in d),d
+    assert [(x[0],x[1][:-2] if x[0]&3==3 else x[1]) for x in d]==[(0x69,list(adr[:1])+d[0][1][1:]),(0x4b,[0xff,0x7e]),(0xd2,[]),(0xe1,d[0][1]),(0xc3,[1,2,3,4]),(0xd2,[]),(0x69,d[0][1]),(0x5a,[])],d
+    assert (await h.rd(2,1))[0]>>16&1==0

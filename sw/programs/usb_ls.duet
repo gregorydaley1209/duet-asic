@@ -3,6 +3,7 @@
 ;   poly0 = 0x05 << 11 (token CRC-5), poly1 = 0x8005 (data CRC-16), remainders 0 and 0x800D.
 ;   match = device address, bit-reversed, mask 0xFE. The timeout must be about 18 bit times.
 ; Host items for A: one "go" item, PID, address | endpoint << 7, endpoint >> 1, then for OUT / SETUP a data packet.
+; Queue a transaction while engine A is stopped, then run it: the PID is needed 5 us after the go item.
 ; Data packet items (either side): PID, bytes..., two items with select 2 (CRC bytes), one with select 3 (end).
 ; A device with nothing queued answers NAK to IN and ACK to OUT. Bus reset, PRE and SOF are not handled.
 .param T 40             ; clocks per bit

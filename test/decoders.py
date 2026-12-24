@@ -54,3 +54,26 @@ def can(tr,T):
         out.append((v(1,12),[v(19+8*k,27+8*k) for k in range((need-34)//8)],'ok' if crc==v(need-15,need) else 'crc','ack' if not ack else 'noack'))
         i=int(t+9*T)
     return out
+def usb(tr,T):
+    """Low-speed USB packets from (dp, dm) samples: a list of (pid, bytes, crc ok). Idle is dp=0, dm=1."""
+    out=[];i=1;n=len(tr)
+    while i<n:
+        if not(tr[i-1]==(0,1) and tr[i]==(1,0)): i+=1;continue
+        t=i;last=0;bits=[];ones=0;bad=False
+        while True:
+            e=[k for k in range(int(t)+1,min(int(t+T*.4),n)) if tr[k]!=tr[k-1]]
+            if e: t=e[-1]
+            s=int(t+T/2)
+            if s>=n: return out
+            if tr[s]==(0,0): break
+            x=tr[s][0];b=int(x==last);last=x;t+=T
+            e=[k for k in range(int(t-T*.4),min(int(t),n)) if tr[k]!=tr[k-1]]
+            if e: t=e[0]
+            if ones==6: bad|=b;ones=0;continue                # stuff bit: must be a transition
+            ones=ones+1 if b else 0;bits.append(b)
+        ok=bits[:8]==[0]*7+[1] and not bad and len(bits)%8==0;by=[sum(b<<k for k,b in enumerate(bits[j:j+8])) for j in range(8,len(bits)-7,8)]
+        w,poly,res=(5,0x05,0x0c) if by[0]&3==1 else (16,0x8005,0x800d);c=(1<<w)-1
+        for b in bits[16:]: c=((c<<1)^(poly if (c>>(w-1)&1)^b else 0))&((1<<w)-1)
+        out.append((by[0],by[1:],ok and by[0]&15==by[0]>>4^15 and (len(by)==1 or c==res)))
+        i=int(t+2*T)
+    return out
