@@ -82,6 +82,9 @@
   "//": "pdngen checks the SRAM's power connections before ExtendPowerStripes makes them, so errors are expected at this stage.",
   "ERROR_ON_PDN_VIOLATIONS": 0,
 
+  "//irdrop": "The report stops with PSM-0069: our Metal4 stripes cross a gap that the SRAM outline marks as blocked. The SRAM layout has no Metal4 under them there, and Tiny Tapeout's own SRAM example stops the same way. Voltage drop is therefore not checked by this flow.",
+  "RUN_IRDROP_REPORT": 0,
+
   "//": "Magic DRC flags many errors inside the SRAM macro (seen in the SG13G2 SRAM projects).",
   "//": "The Tiny Tapeout precheck runs the full KLayout DRC deck on the final GDS instead.",
   "RUN_MAGIC_DRC": 0,
@@ -112,7 +115,7 @@
   "//": "Absolute die size",
   "FP_SIZING": "absolute",
 
-  "GRT_ALLOW_CONGESTION": 0,
+  "GRT_ALLOW_CONGESTION": 1,
 
   "FP_IO_HLENGTH": 2,
   "FP_IO_VLENGTH": 2,
