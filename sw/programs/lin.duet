@@ -1,0 +1,43 @@
+; LIN. Role A is the commander's header task, role B a responder task (a commander that also sends data uses two engines).
+; Items for A: any byte (sends break and sync), then the protected ID. Items for B: data and checksum.
+; `match` compares the protected ID, bit-reversed. Set the engine's timeout to 15 bit times: it ends the frame.
+.param T 3125           ; clocks per bit (60 MHz / 19200)
+.pins d
+.od d
+.macro bit o N
+        put  o:d @N*T
+        get  o:d @N*T+T//2
+.endm
+.macro bits o
+        bit  o 1
+        bit  o 2
+        bit  o 3
+        bit  o 4
+        bit  o 5
+        bit  o 6
+        bit  o 7
+        bit  o 8
+        push r0 rev tag=0
+.endm
+.macro stop
+        put  -:d @9*T
+        get  -:d @9*T+T//2            ; the line is high again
+.endm
+top:    load A fifo wait
+        edge A d 0 @8*T               ; everybody has seen the last frame end
+        edge A d 1 @13*T
+        push imm=0 tag=5              ; break
+        edge A d 0 @T
+        load A imm=170                ; sync, 0x55
+        bits A
+        stop
+        load A fifo wait rev
+        edge A d 0 @11*T
+        bits A
+        match B
+        stop
+resp:   edge B d 0 tmo any ready @11*T
+        load B fifo rev
+        bits B
+        stop
+        jmp  resp

@@ -191,3 +191,12 @@ async def relay_waits_for_a_slow_target(dut):
     two=lambda c,d: decoders.i2c([(v>>c&1,v>>d&1) for v in tr])
     assert two(3,2)==['S',(0x91,0),(0x15,1),'P'],two(3,2)
     assert two(1,0)==['S',(0x91,0),(0x5b,1),'P'],two(1,0)
+@cocotb.test()
+async def two_new_protocols_at_once(dut):
+    """Protocols from docs/new-protocols.md on the whole chip: MDIO on engines 0 and 1, WS2812 on engines 2 and 3."""
+    h=await boot(dut); p,q=load('mdio'),load('ws2812')
+    await h.setup(0,p,A,(0,1)); await h.setup(1,p,B,(0,1)); await h.wr(1,1<<4|3,31<<8|0x0b); await h.setup(2,q,A,(4,)); await h.setup(3,q,B,(4,))
+    await h.tx(0,255,255,255,255,0x65,0x88); await h.tx(1,0xbe,0xef); await h.tx(2,0x12,0xff,0x5a); await h.run(15); await Timer(70,'us')
+    for e in(0,1): assert await h.rx(e)==[(1,0x65),(2,0x62),(0,0xbe),(0,0xef)]
+    for e in(2,3): assert await h.rx(e)==[(0,0x12),(0,0xff),(0,0x5a)]
+    assert (await h.rd(2,1))[0]>>16&1==0

@@ -1,0 +1,50 @@
+; DALI. Role A is the controller, role B the lamp driver. Manchester: 1 = low, high.
+; Items for A: 16 bits as level pairs (01 = 1, 10 = 0), four bytes. Items for B: 254 to answer, then 8 bits the same way.
+; Reported bits are inverted (the first half of each bit is sampled). Tag 0 = command, 2 = answer.
+.param US 60
+.param H US*1250//3     ; half a bit, 416.7 us
+.pins d
+.macro bit o N
+        tick o d @4
+        put  o:d @H
+        tick o d @H
+        get  o:d @H//2
+        put  o:d @H
+        choice o d 0 d @65535
+        jmp  N
+N:
+.endm
+        drv  A d 1
+top:    load A fifo wait
+        edge A d 0 @2*H
+        edge A d 1 @H                 ; start bit
+        set  y 4
+nib:    set  4
+b1:     bit  A n1
+        loop b1
+        push r0 tag=0
+        jif  y 255 1 stop
+        load A fifo wait
+        loop nib y
+stop:   edge A d 1 any @H
+        load B fifo else=255          ; the 0 in 254 comes out after 8 half bits and starts the answer
+        set  y 2
+win:    set  8
+w1:     put  B:d @H
+        tick B d @H
+        get  -:d @8
+        jif  r0 1 0 ans
+        loop w1
+        load B imm=255
+        loop win y
+        jmp  top                      ; no answer
+ans:    edge B d 1 @H
+        set  y 2
+an:     load B fifo wait
+        set  4
+b2:     bit  B n2
+        loop b2
+        push r0 tag=2
+        loop an y
+        edge B d 1 any @H
+        jmp  top

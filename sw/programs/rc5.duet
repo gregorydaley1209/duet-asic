@@ -1,0 +1,30 @@
+; RC-5 infrared, demodulated (active low). Role A is the remote, role B the receiver. Manchester: 1 = high, low.
+; Items for A: the 13 bits after the first start bit, as level pairs (10 = 1, 01 = 0): three full bytes, then one pair.
+; Reported: the last bits received are the low bits, after 4, 8, 12 and 13 bits.
+.param US 60
+.param H 889*US         ; half a bit
+.pins d
+.macro bit N                          ; starts and ends in the middle of a bit, where there is always an edge
+        tick A d @4
+        put  A:d @H
+        tick A d @H
+        get  A:d @H//2
+        put  A:d @H
+        choice A d 0 d @65535
+        jmp  N
+N:
+.endm
+        drv  A d 1
+top:    load A fifo wait
+        edge A d 0
+        set  y 3
+nib:    set  4
+b1:     bit  n1
+        loop b1
+        push r0 tag=0
+        load A fifo wait
+        loop nib y
+        bit  n2
+        push r0 tag=0
+        edge A d 1 any @H
+        jmp  top

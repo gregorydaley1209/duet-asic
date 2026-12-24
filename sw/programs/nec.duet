@@ -1,0 +1,32 @@
+; NEC infrared, demodulated (active low). Role A is the remote, role B the receiver.
+; Items for A: address, inverted address, command, inverted command.
+.param US 60
+.param U US*1125//2     ; 562.5 us
+.pins d
+        drv  A d 1
+top:    load A fifo wait rev
+        edge A d 0
+        set  15
+l1:     tick A d @U
+        loop l1
+        edge A d 1 @U                 ; 9 ms low
+        set  7
+l2:     tick A d @U
+        loop l2
+        edge A d 0 @U                 ; 4.5 ms high
+        set  y 4
+byte:   set  8
+bit:    edge A d 1 @U
+        put  A:d @U                   ; 0: the line falls now. 1: two units later
+        tick A d @U
+        get  A:d @U//2
+        jif  r0 1 0 zero
+        tick A d @U
+        edge A d 0 @U
+zero:   loop bit
+        push r0 rev tag=0
+        jif  y 255 1 end
+        load A fifo wait rev
+        loop byte y
+end:    edge A d 1 @U
+        jmp  top

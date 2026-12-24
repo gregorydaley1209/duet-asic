@@ -1,0 +1,49 @@
+; 1-Wire, standard speed. Role A is the master, role B a device. `m` and `s` are the same wire: map both to one pin.
+; In a read slot the device holds the wire while the master lets go, so both must be able to drive it at once.
+; Items for A: (first bit, 1, then zeros) and (the other seven bits), LSB first; 0 instead of both sends a reset.
+; Items for B: one per byte, also for the bytes it only listens to (255), and one for the reset.
+; Reported: tag 0 or 1 = a byte (tag 1: its bit 0 is 0, whatever the record says), 5 = reset, bit 0 = 0 if a device answered.
+.param US 60
+.pins m s
+.od m s
+.macro slot                           ; from the falling edge to the end of the slot
+        put  B:s @2*US
+        put  A:m @6*US
+        get  -:m @13*US
+        put  -:s @45*US
+        edge A m 1 @60*US
+.endm
+top:    load A fifo wait
+        edge A m 0
+        load B fifo rev else=255
+        put  B:s @2*US
+        put  A:m @6*US
+        get  -:m @13*US
+        put  -:s @45*US
+        set  y 0
+        jif  r0 1 1 first
+        put  A:m @60*US               ; a long 0 is a reset
+        get  -:m @90*US
+        jif  r0 1 0 reset
+        set  y 1
+first:  edge A m 1 @60*US
+        load A fifo wait
+        set  7
+bit:    edge A m 0 @10*US
+        slot
+        loop bit
+        jif  y 255 1 low
+        push r0 rev tag=0
+        jmp  gap
+low:    push r0 rev tag=1
+gap:    tick A m @10*US
+        jmp  top
+reset:  edge A m 1 @480*US
+        load B imm=0
+        put  B:s @30*US
+        get  -:m @70*US
+        put  -:s @150*US
+        push r0 tag=5
+        edge - m 1
+        tick A m @480*US
+        jmp  top

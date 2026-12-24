@@ -11,23 +11,55 @@ list was committed after that, and before any program on it was written. The rul
 The first two are named in the competition post. The rest were picked by hand from sigrok's decoder list to cover different
 kinds of wire: clocked and unclocked, one-way and shared, pulse widths, Manchester and biphase codes, and slow signals.
 
-| | Protocol | What is new about it |
-|---|---|---|
-| 1 | JTAG | four wires, state driven by a second data line |
-| 2 | PS/2 | the *device* makes the clock, the host can interrupt it |
-| 3 | 1-Wire | one shared wire, bits are pulse widths, presence pulse |
-| 4 | MDIO | long frame, turnaround in the middle |
-| 5 | LIN | break field, two talkers in one frame |
-| 6 | DMX512 | break and mark timing, long frames |
-| 7 | WS2812 | sub-microsecond pulse widths |
-| 8 | NEC infrared | pulse distance, 9 ms leader |
-| 9 | RC-5 infrared | Manchester, milliseconds per bit |
-| 10 | DALI | Manchester, answer from the other side |
-| 11 | HDMI-CEC | pulse widths on an open-drain wire, acknowledge bit inside a pulse |
-| 12 | Wiegand | two data wires, no clock |
-| 13 | Microwire | command and answer with different lengths |
-| 14 | I2S | continuous clock, word select |
-| 15 | SWIM | one wire, pulse widths, acknowledge both ways |
-| 16 | S/PDIF | biphase mark, preambles that break the code |
+## Results
 
-Results: not started.
+**15 of 16 work on one bus, as controller, target and monitor. 14 of 16 also work through a relay.** The RTL and the
+assembler did not change. `test/test_new.py` holds the tests: random data, every chip on its own clock (up to 0.5% off),
+sigrok reading both sides of the relay.
+
+| | Protocol | Program | Words | A / B / monitor | Relay |
+|---|---|---|---|---|---|
+| 1 | JTAG | [jtag](../sw/programs/jtag.duet) | 14 | yes | yes, can change bits |
+| 2 | PS/2, both directions, parity in hardware | [ps2](../sw/programs/ps2.duet) | 58 | yes | pass only (c) |
+| 3 | 1-Wire: reset, presence, read and write | [onewire](../sw/programs/onewire.duet) | 38 | yes | **no** (a) |
+| 4 | MDIO clause 22, read and write | [mdio](../sw/programs/mdio.duet) | 71 | yes | yes, can change bytes |
+| 5 | LIN | [lin](../sw/programs/lin.duet) | 69 | yes | yes, can change bytes |
+| 6 | DMX512 | [dmx512](../sw/programs/dmx512.duet) | 27 | yes | yes, can change bytes |
+| 7 | WS2812 | [ws2812](../sw/programs/ws2812.duet) | 10 | yes | pass only (b) |
+| 8 | NEC infrared | [nec](../sw/programs/nec.duet) | 27 | yes | pass only (b) |
+| 9 | RC-5 infrared | [rc5](../sw/programs/rc5.duet) | 26 | yes | pass only (b) |
+| 10 | DALI, command and answer | [dali](../sw/programs/dali.duet) | 46 | yes | pass only (b) |
+| 11 | HDMI-CEC, with acknowledge | [cec](../sw/programs/cec.duet) | 40 | yes | pass only (b) |
+| 12 | Wiegand | [wiegand](../sw/programs/wiegand.duet) | 13 | yes | pass only (b) |
+| 13 | Microwire, read and write | [microwire](../sw/programs/microwire.duet) | 41 | yes | yes, can change bytes |
+| 14 | I2S, 16-bit stereo | [i2s](../sw/programs/i2s.duet) | 50 | yes | yes, can change bytes |
+| 15 | SWIM, read and write, parity in hardware | [swim](../sw/programs/swim.duet) | 197 | yes | pass only (b) |
+| 16 | S/PDIF | none | | **no** (d) | **no** (d) |
+
+**What failed, and why**
+
+- (a) In a 1-Wire read slot both sides hold the wire low at once. A relay needs one owner per moment. It passes the low both
+  ways, and the wire stays low forever.
+- (b) The bit is the length of a pulse or the place of an edge. The replacement mechanism works on sampled levels, so it
+  leaves a malformed pulse. The relay passes these protocols but cannot change them.
+- (c) PS/2 has no frame start that everybody can count from, so queued changes do not line up with bytes.
+- (d) Arithmetic, not an attempt: 48 kHz stereo needs 96,000 32-bit subframes a second. At 8 bits per queue item, that is
+  12 Mbit/s over a host port that carries 6 Mbit/s at most.
+
+**What the chip had to be told in roundabout ways**
+
+- Manchester codes have no instruction. The host queues each bit as two levels, which costs two queue bits per bit.
+- When both sides must hold a wire at once (CEC, 1-Wire), the program uses two logical pins mapped to the same real pin.
+- Reports are sometimes raw: DALI bits arrive inverted, and a 1-Wire byte's first bit can arrive in the tag.
+- The JTAG program carries clocks. The state machine of a JTAG target is the host's job.
+
+**Limits of the test**
+
+- The slow protocols (Wiegand, NEC, RC-5, DALI, CEC, PS/2, 1-Wire) are simulated on a 1 or 4 MHz chip clock to save time.
+  The program is the same, only the constant for clocks per microsecond differs. A test checks that all constants also fit
+  the 16-bit timer at 60 MHz.
+- LIN runs at 600 kbit/s in the test instead of 19.2 kbit/s, for the same reason.
+- These tests use the reference model, which matches the RTL clock for clock (`test/test_engine.py`). MDIO and WS2812 also
+  run on the whole chip through its pins, on two pairs of engines at once.
+- sigrok's SWIM decoder crashes at start-up in the packaged version. The test gives it a starting value for the sample rate
+  in a temporary copy. Its decoding is unchanged.

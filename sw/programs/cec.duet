@@ -1,0 +1,47 @@
+; HDMI-CEC. Role A is the initiator, role B a follower. `m` and `s` are the same wire: map both to one pin.
+; In an acknowledge bit both sides hold the wire low together, so the hand-over cannot glitch.
+; Items for A: each byte, followed by 128 if it is the last one, else 0. `match` compares the low four bits of the header.
+; Queue one byte at a time: without an acknowledge the message is over.
+; Reported: bytes with tag 0, then tag 1 with end-of-message in bit 1 and acknowledge (0 = yes) in bit 0.
+.param US 60
+.pins m s
+.od m s
+.macro bit                            ; starts at the falling edge, ends at the next one
+        put  A:m @600*US
+        get  A:m @1050*US
+        tick A m @1060*US
+        edge A m 1 @440*US
+        edge A m 0 @900*US
+.endm
+top:    load A fifo wait
+        edge A m 0 @1000*US           ; the host adds the rest of the bus-free time
+        set  3
+st:     tick A m @1000*US
+        loop st
+        edge A m 1 @700*US
+        edge A m 0 @800*US
+        set  y 1
+byte:   set  8
+b1:     bit
+        loop b1
+        push r0 tag=0
+        jif  y 255 0 data
+        match B
+data:   set  y 0
+        load A fifo wait
+        bit                           ; end of message?
+        load B imm=0
+        put  B:s @300*US
+        put  -:m @600*US
+        get  -:m @1050*US
+        tick B m @1060*US
+        put  -:s @440*US
+        push r0 tag=1
+        jif  r0 3 0 more
+        edge - m 1
+        role
+        jmp  top
+more:   edge - m 1
+        load A fifo wait
+        edge A m 0 @900*US
+        jmp  byte

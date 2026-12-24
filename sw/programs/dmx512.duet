@@ -1,0 +1,27 @@
+; DMX512. Role A is the desk, role B a fixture. Two items per slot: the byte, then its stop bits, 255.
+; (0, 0) sends a break instead. Reported: the byte with tag 0; a break is a 0 followed by tag 5.
+.param US 60
+.param T 4*US
+.pins d
+.macro bit N
+        put  A:d @N*T
+        get  A:d @N*T+T//2
+.endm
+        drv  A d 1
+top:    load A fifo wait rev
+        edge A d 0 @12*T              ; start, 8 bits, 2 stop bits, 1 idle
+        bit  1
+        bit  2
+        bit  3
+        bit  4
+        bit  5
+        bit  6
+        bit  7
+        bit  8
+        push r0 rev tag=0
+        load A fifo else=255
+        bit  9
+        jif  r0 1 1 top
+        edge A d 1 @100*US            ; break, then at least 44 us of mark
+        push imm=0 tag=5
+        jmp  top

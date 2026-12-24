@@ -1,0 +1,16 @@
+; Wiegand card reader. Role A is the reader, role B the panel. One item per bit: (select 0) = 0, (select 2) = 1.
+.param US 60            ; clocks per microsecond
+.pins d0 d1
+        drv  A d0 1
+        drv  A d1 1
+top:    load A fifo wait
+        get  -:d0                     ; snapshot for the choice below
+        choice A d0 0 d1 @1000*US     ; which wire pulses is the bit
+        jmp  zero
+        jmp  top
+        edge A d1 1 @50*US
+        push imm=1 tag=0
+        jmp  top
+zero:   edge A d0 1 @50*US
+        push imm=0 tag=0
+        jmp  top

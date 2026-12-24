@@ -1,0 +1,19 @@
+; JTAG. Role A is the debug adapter, role B the chip under test. Four clocks per item.
+; Items for A: TMS and TDI for four clocks, as t d t d t d t d. Items for B: TDO in the top four bits.
+; Reported: tag 0 = the same pattern, tag 1 = TDO, with a 1 before each bit.
+.param H 12             ; half clock period
+.pins tck tms tdi tdo
+        drv  A tck 0
+top:    load A fifo wait
+        load B fifo else=255
+        set  4
+bit:    put  A:tms A:tdi
+        put  B:tdo
+        edge A tck 1 @H
+        get  A:tms                    ; also shifts TCK (1) into r1
+        get  A:tdi B:tdo
+        edge A tck 0 @H
+        loop bit
+        push r0 tag=0                 ; t d t d t d t d
+        push r1 tag=1                 ; 1 o 1 o 1 o 1 o, o = TDO
+        jmp  top

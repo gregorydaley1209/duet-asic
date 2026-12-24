@@ -1,0 +1,73 @@
+; SWIM (STM8 debug wire), low speed. Role A is the debugger, role B the chip. The bit is the length of the low pulse.
+; Items for A: command in the top three bits (001 read, 010 write), byte count, three address bytes, data for a write.
+; Items for B: data for a read. Reported tags: 1 command, 2 count, 3 address, 0 data.
+; Config: CRC polynomial 0x8000, start at zero: a parity bit.
+.param S 15             ; 2 SWIM clocks at 8 MHz
+.param L 150            ; 20 SWIM clocks
+.param GAP 180          ; before the other side answers: a short pulse still takes a full bit time
+.pins d
+.od d
+.macro tail o opts                    ; everything after the falling edge
+        put  o:d line raw opts @S
+        get  o:d line raw opts @S+60
+        edge o d 1 @L
+.endm
+.macro body o n K                     ; n data bits
+        line init d
+        load o fifo else=0
+        set  n
+K:      edge o d 0 @S
+        tail o fold
+        loop K
+.endm
+.macro close o p                      ; parity from the talker, acknowledge from the other side
+        edge o d 0 @S
+        put  o:d line raw crc @S
+        get  o:d line raw crc fold @S+60
+        edge o d 1 @L
+        edge p d 0 @GAP
+        edge p d 1 @S
+.endm
+.macro hosthead                       ; the debugger starts with a 0, the chip with a 1
+        edge A d 0 ready @GAP
+        edge A d 1 @L
+.endm
+.macro chiphead
+        edge B d 0 ready @GAP
+        edge B d 1 @S
+        tick B d @L-S
+.endm
+.macro byte H o p t K
+        H
+        body o 8 K
+        push r0 tag=t
+        close o p
+.endm
+.macro count K
+        hosthead
+        body A 8 K
+        push r0 tag=2
+        set  y r0 & 255
+        close A B
+.endm
+top:    hosthead
+        body A 3 k0
+        push r0 tag=1
+        close A B
+        jif  r0 14 2 read
+        jif  r0 14 4 write
+        jmp  top                      ; system reset or unknown
+read:   count k1
+        byte hosthead A B 3 k2
+        byte hosthead A B 3 k3
+        byte hosthead A B 3 k4
+r:      byte chiphead B A 0 k5
+        loop r y
+        jmp  top
+write:  count k6
+        byte hosthead A B 3 k7
+        byte hosthead A B 3 k8
+        byte hosthead A B 3 k9
+w:      byte hosthead A B 0 k10
+        loop w y
+        jmp  top

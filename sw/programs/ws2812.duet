@@ -1,0 +1,16 @@
+; WS2812 LED data at 800 kHz. Role A sends, role B receives. One item per byte, in wire order (G, R, B).
+; The bit is the owner's second edge: early for 0, late for 1.
+.param T0 24            ; 0.4 us
+.param T1 48            ; 0.8 us
+.param PER 75           ; 1.25 us
+.pins d
+        drv  A d 0
+top:    load A fifo wait
+        set  8
+bit:    edge A d 1 @PER-T1
+        put  A:d @T0
+        get  A:d @(T0+T1)//2
+        edge A d 0 @T1
+        loop bit
+        push r0 tag=0
+        jmp  top

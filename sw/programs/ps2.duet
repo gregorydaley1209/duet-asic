@@ -1,0 +1,66 @@
+; PS/2. Role A is the keyboard or mouse (it makes the clock), role B the PC.
+; Items for A: 0 starts a frame, then the byte. Items for B: 0 asks for the bus, then the byte.
+; Config: CRC polynomial 0x8000, inverted. That makes the CRC unit an odd parity bit.
+; Reported: tag 0 from the device, 1 from the PC, 2 = the device's acknowledge in bit 0, 7 = parity error.
+.param US 60
+.param H 40*US          ; half clock period: 12.5 kHz
+.pins clk data
+.od clk data
+idle:   load B fifo else=255          ; both private wishes appear on the wires, then everybody reads the wires
+        put  B:clk
+        load A fifo else=255
+        tick - data @0                ; note the level before the wishes show
+        put  A:data
+        tick - data @20*US
+        get  -:clk -:data @8
+        jif  r0 1 0 host
+        jif  r1 1 1 idle
+        line init data                ; the device talks: data changes while the clock is high
+        load A fifo rev
+        edge A clk 0 @H
+        set  8
+d:      edge A clk 1 @H
+        put  A:data line raw fold @H//2
+        edge A clk 0 @H
+        get  A:data line raw fold @4
+        loop d
+        push r0 rev tag=0
+        edge A clk 1 @H
+        put  A:data line raw crc @H//2
+        edge A clk 0 @H
+        get  A:data line raw crc fold @4
+        edge A clk 1 @H
+        put  -:data @H//2
+        edge A clk 0 @H
+        edge A clk 1 @H
+        jmp  end
+host:   put  -:data
+        edge B data 0 @100*US         ; the PC talks: data changes while the clock is low
+        edge B clk 1 @5*US
+        line init data
+        load B fifo rev
+        set  8
+h:      edge A clk 0 @H
+        put  B:data line raw fold @5*US
+        edge A clk 1 @H
+        get  B:data line raw fold @H//2
+        loop h
+        push r0 rev tag=1
+        edge A clk 0 @H
+        put  B:data line raw crc @5*US
+        edge A clk 1 @H
+        get  B:data line raw crc fold @H//2
+        edge A clk 0 @H
+        put  -:data @5*US             ; stop bit
+        edge A clk 1 @H
+        load A imm=0
+        put  A:data @H//2             ; acknowledge
+        edge A clk 0 @H
+        get  A:data @4
+        edge A clk 1 @H
+        put  -:data @5*US
+        push r0 tag=2
+end:    line bad perr
+        jmp  idle
+perr:   push imm=1 tag=7
+        jmp  idle

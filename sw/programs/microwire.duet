@@ -1,0 +1,46 @@
+; Microwire (93C46 style, 16-bit words). Role A is the controller, role B the memory.
+; Items for A: opcode and address as one byte (10aaaaaa reads, 01aaaaaa writes), then two data bytes for a write.
+; Items for B: two data bytes for a read.
+.param H 20
+.pins cs sk di do
+        drv  A cs 0
+        drv  A sk 0
+top:    load A fifo wait
+        edge A cs 1 @H
+        drv  A di 1                   ; start bit
+        edge A sk 1 @H
+        edge A sk 0 @H
+        set  8
+a:      put  A:di
+        edge A sk 1 @H
+        get  A:di
+        edge A sk 0 @H
+        loop a
+        push r0 tag=1
+        set  y 2
+        jif  r0 192 128 read
+w:      load A fifo wait
+        set  8
+w1:     put  A:di
+        edge A sk 1 @H
+        get  A:di
+        edge A sk 0 @H
+        loop w1
+        push r0 tag=0
+        loop w y
+        jmp  end
+read:   drv  A di 0
+        load B imm=0                  ; the dummy 0 before the data
+        put  B:do
+r:      load B fifo else=255
+        set  8
+r1:     edge A sk 1 @H
+        put  B:do
+        edge A sk 0 @H
+        get  B:do
+        loop r1
+        push r0 tag=0
+        loop r y
+end:    edge A cs 0 @H
+        put  -:do
+        jmp  top

@@ -1,0 +1,64 @@
+; MDIO, clause 22. Role A is the station (MAC), role B a PHY. The PHY changes data just after the clock rises.
+; Items for A: 4 x 255, then start, opcode, address and turnaround as two bytes, then two data bytes for a write.
+; Items for B: two data bytes for a read. `match` compares the 5-bit PHY address.
+.param H 12             ; half clock period: 2.5 MHz
+.pins mdc io
+.macro abit
+        put  A:io
+        edge A mdc 1 @H
+        get  A:io
+        edge A mdc 0 @H
+.endm
+.macro bbit                           ; starts and ends with the clock high
+        put  B:io
+        edge A mdc 0 @H
+        get  B:io @H-6
+        edge A mdc 1 @H
+.endm
+        drv  A mdc 0
+top:    set  y 4
+pre:    load A fifo wait
+        set  8
+p8:     abit
+        loop p8
+        loop pre y
+        load A fifo                   ; 01, opcode, PHY address bits 4-1
+        set  8
+h1:     abit
+        loop h1
+        push r0 tag=1
+        load A fifo                   ; PHY address bit 0, register, turnaround
+        abit
+        match B
+        jif  r0 96 64 read
+        set  7
+h2:     abit
+        loop h2
+        push r0 tag=2
+        set  y 2
+w1:     load A fifo
+        set  8
+w2:     abit
+        loop w2
+        push r0 tag=0
+        loop w1 y
+        put  -:io
+        jmp  top
+read:   set  5
+h3:     abit
+        loop h3
+        push r0 tag=2
+        put  -:io                     ; turnaround: one empty bit, then a 0 from the PHY
+        edge A mdc 1 @H
+        load B imm=0
+        bbit
+        set  y 2
+r1:     load B fifo else=255
+        set  8
+r2:     bbit
+        loop r2
+        push r0 tag=0
+        loop r1 y
+        put  -:io
+        edge A mdc 0 @H
+        jmp  top

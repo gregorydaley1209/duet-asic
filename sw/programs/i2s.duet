@@ -1,0 +1,34 @@
+; I2S, 16 bits per channel. Role A makes the clocks and sends, role B receives. Never stops: silence when the queue is empty.
+; Items for A: left high, left low, right high, right low. Reported with tag 0 (left) and 1 (right).
+.param H 20             ; half bit clock: 1.5 MHz, about 47 kHz stereo
+.pins sck ws sd
+.macro bit
+        put  A:sd
+        edge A sck 1 @H
+        get  A:sd
+        edge A sck 0 @H
+.endm
+.macro chan next t L K
+        set  8
+L:      bit
+        loop L
+        push r0 tag=t
+        load A fifo else=0
+        set  7
+K:      bit
+        loop K
+        drv  A ws next                ; word select changes one bit early
+        bit
+        push r0 tag=t
+        load A fifo else=0
+.endm
+        drv  A sck 0
+        drv  A ws 0
+        load A fifo wait
+        edge A ws 1 @H                ; a receiver that joins late starts here
+        edge A ws 0 @H
+        edge A sck 1 @H
+        edge A sck 0 @H
+left:   chan 1 0 l1 l2
+        chan 0 1 r1 r2
+        jmp  left
