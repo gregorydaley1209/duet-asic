@@ -6,12 +6,12 @@
 `default_nettype none
 module agree (input wire clk);
   (* anyconst *) wire [31:0] ir; (* anyconst *) wire [3:0] pins; (* anyconst *) wire [1:0] ra, rb;
-  (* anyconst *) wire [3:0] od; (* anyconst *) wire [7:0] mval, mmask; (* anyconst *) wire [6:0] lcfg; (* anyconst *) wire [15:0] poly0;
+  (* anyconst *) wire [3:0] od, str; (* anyconst *) wire [7:0] mval, mmask; (* anyconst *) wire [6:0] lcfg; (* anyconst *) wire [15:0] poly0;
   (* anyconst *) wire [15:0] poly1, res0, res1; (* anyconst *) wire [9:0] txa, txb;
   (* anyconst *) wire tva, tvb;
   reg [1:0] n = 0; always @(posedge clk) if (n != 2'd3) n <= n + 2'd1;
   wire [80:0] sa, sb; wire [16:0] ca, cb; wire va, vb, na, nb, wa, wb, qa, qb, ha, hb; wire [3:0] da, db;
-`define E(I,R,D,H,TX,TV,S,C,V,N,W,Q) duet_engine I (.clk(clk), .rst_n(1'b1), .run(1'b1), .role(R), .od(od), .mval(mval), .mmask(mmask), .tmo(16'd0), \
+`define E(I,R,D,H,TX,TV,S,C,V,N,W,Q) duet_engine I (.clk(clk), .rst_n(1'b1), .run(1'b1), .role(R), .od(od), .stretch(str), .mval(mval), .mmask(mmask), .tmo(16'd0), \
     .lose_b(1'b0), .lcfg(lcfg), .poly0(poly0), .poly1(poly1), .res0(res0), .res1(res1), .pc(), .ir(ir), .pinsx(pins), .pinsy(pins), .dx(), .ox(), .dy(), .oy(), .f_d(D), .f_rm(Q), \
     .tx_data(TX), .tx_valid(TV), .tx_pop(), .tx_flush(), .rx_data(), .rx_push(), .rx_full(1'b0), .live(), .halted(H), .lost(), .timeout(), .ovf(), \
     .f_shared(S), .f_check(C), .f_v(V), .f_done(N), .f_sender(W));

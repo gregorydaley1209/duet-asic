@@ -19,7 +19,8 @@ def rnd_word(R):
     return x
 async def go(dut,words,R,clocks,role,od,mv,mm,tmo,cover,echo=False):
     od&=15
-    kw=dict(lose=R.choice([1,2]),stuff=R.choice([0,0,2,3,5]),same=R.getrandbits(1),nrzi=R.getrandbits(1),inv=R.getrandbits(1),ones=R.getrandbits(1),poly0=R.getrandbits(16),poly1=R.getrandbits(16),res0=R.choice([0,R.getrandbits(16)]),res1=0)
+    kw=dict(lose=R.choice([1,2]),stuff=R.choice([0,0,2,3,5]),same=R.getrandbits(1),nrzi=R.getrandbits(1),inv=R.getrandbits(1),ones=R.getrandbits(1),poly0=R.getrandbits(16),poly1=R.getrandbits(16),res0=R.choice([0,R.getrandbits(16)]),res1=0,stretch=R.choice([0,15,R.getrandbits(4)]) if role==3 else 0)
+    dut.stretch.value=kw['stretch']
     dut.lose_b.value=int(kw['lose']==1); dut.lcfg.value=kw['stuff']|kw['same']<<3|kw['nrzi']<<4|kw['inv']<<5|kw['ones']<<6
     for k in('poly0','poly1','res0','res1'): getattr(dut,k).value=kw[k]
     m=Engine(words,role,od,mv,mm,tmo,depth=8,**kw); mem=m.mem
@@ -47,8 +48,8 @@ async def go(dut,words,R,clocks,role,od,mv,mm,tmo,cover,echo=False):
         lost_before=m.lost
         ox=m.outputs(pins,py); assert ((g(dut,'dx'),g(dut,'ox')),(g(dut,'dy') if m.relay else 0,g(dut,'oy')))==ox
         m.step(pins,py); await tick(); ir=nir
-        got=tuple(g(dut,n) for n in('pc','t','v','d','oe','live','sh','sel','r0','r1','cnt','fired','halted','lost','timeout','ovf','cy','crc','psel','cons','stf','serr','eop','hold','lev','lb','trk','lp','pl','age','fx','fy','rm','rv','rep','rown','taint'))
-        assert got==m.state(),f'clock {c} word {mem[got[0]]:08x}: '+str([(n,a,b) for n,a,b in zip('pc t v d oe live sh sel r0 r1 cnt fired halted lost timeout ovf cy crc psel cons stf serr eop hold lev lb trk lp pl age fx fy rm rv rep rown taint'.split(),got,m.state()) if a!=b])
+        got=tuple(g(dut,n) for n in('pc','t','v','d','oe','live','sh','sel','r0','r1','cnt','fired','halted','lost','timeout','ovf','cy','crc','psel','cons','stf','serr','eop','hold','lev','lb','trk','lp','pl','age','fx','fy','rm','rv','rep','rown','taint','hd','ry'))
+        assert got==m.state(),f'clock {c} word {mem[got[0]]:08x}: '+str([(n,a,b) for n,a,b in zip('pc t v d oe live sh sel r0 r1 cnt fired halted lost timeout ovf cy crc psel cons stf serr eop hold lev lb trk lp pl age fx fy rm rv rep rown taint hd ry'.split(),got,m.state()) if a!=b])
         if flush: assert not m.tx
         else: assert pop==nt-len(m.tx)
         assert push==(len(m.rx)-nr)
@@ -72,7 +73,7 @@ async def real_programs(dut):
 async def timer_saturates(dut):
     """Idle past 65,536 clocks: the timer must stick at its maximum, not wrap (a wrap would mistime the next edge)."""
     dut.clk.value=0; dut.rst_n.value=0; dut.run.value=0; await Timer(5,'ns'); dut.rst_n.value=1
-    dut.role.value=2; dut.tmo.value=0; dut.pinsx.value=15; dut.pinsy.value=15; dut.ir.value=1<<28; dut.lcfg.value=0; dut.tx_valid.value=0; dut.rx_full.value=0   # EDGE A pin0 0, as a monitor
+    dut.role.value=2; dut.stretch.value=0; dut.tmo.value=0; dut.pinsx.value=15; dut.pinsy.value=15; dut.ir.value=1<<28; dut.lcfg.value=0; dut.tx_valid.value=0; dut.rx_full.value=0   # EDGE A pin0 0, as a monitor
     async def tick(n):
         for _ in range(n): dut.clk.value=1; await Timer(1,'ns'); dut.clk.value=0; await Timer(1,'ns')
     await tick(1); dut.run.value=1; await tick(65535); assert int(dut.t.value)==65535

@@ -43,15 +43,15 @@ module tt_um_gdaley_duet (
   wire [N-1:0] want, mem_en, mem_we; wire [7:0] mem_a [0:N-1];
   genvar e, l, p;
   generate for (e = 0; e < N; e = e + 1) begin : g
-    reg [1:0] role; reg [15:0] map, mapy; reg [3:0] od; reg [7:0] mval, mmask; reg [15:0] tmo;
+    reg [1:0] role; reg [15:0] map, mapy; reg [3:0] od, stretch; reg [7:0] mval, mmask; reg [15:0] tmo;
     reg lose_b; reg [6:0] lcfg; reg [15:0] poly0, poly1, res0, res1;
     wire sel = reg_wr && he == e;
     always @(posedge clk or negedge rstn)
-      if (!rstn) begin role<=2'd2; map<=0; mapy<=0; od<=0; mval<=0; mmask<=0; tmo<=0; lose_b<=0; lcfg<=0; poly0<=0; poly1<=0; res0<=0; res1<=0; end
+      if (!rstn) begin role<=2'd2; map<=0; mapy<=0; od<=0; stretch<=0; mval<=0; mmask<=0; tmo<=0; lose_b<=0; lcfg<=0; poly0<=0; poly1<=0; res0<=0; res1<=0; end
       else if (sel) case (addr[3:0])
         4'd0: {lose_b, role} <= wdata[2:0];
         4'd1: map <= wdata[15:0];
-        4'd2: od <= wdata[3:0];
+        4'd2: {stretch, od} <= wdata[7:0];
         4'd3: {mmask, mval} <= wdata[15:0];
         4'd4: tmo <= wdata[15:0];
         4'd7: mapy <= wdata[15:0];
@@ -68,7 +68,7 @@ module tt_um_gdaley_duet (
     assign mem_en[e] = run[e] || (mem_host && (wr || rd));
     assign mem_we[e] = !run[e] && wr;
     assign mem_a[e]  = run[e] ? pc : addr[7:0];
-    duet_engine eng (.clk, .rst_n(rstn), .run(run[e]), .role, .od, .mval, .mmask, .tmo, .lose_b, .lcfg, .poly0, .poly1, .res0, .res1, .pc, .ir(mem_q[e]), .pinsx(lpx), .pinsy(lpy), .dx, .ox, .dy, .oy,
+    duet_engine eng (.clk, .rst_n(rstn), .run(run[e]), .role, .od, .stretch, .mval, .mmask, .tmo, .lose_b, .lcfg, .poly0, .poly1, .res0, .res1, .pc, .ir(mem_q[e]), .pinsx(lpx), .pinsy(lpy), .dx, .ox, .dy, .oy,
       .tx_data(txd), .tx_valid(txv), .tx_pop, .tx_flush, .rx_data(rxi), .rx_push, .rx_full(rxf), .live, .halted, .lost, .timeout, .ovf);
     wire flush = sel && addr[3:0] == 4'd0 && wdata[8];
     duet_fifo #(.W(10), .L(3)) txq (.clk, .rst_n(rstn), .flush(flush | tx_flush), .push(sel && addr[3:0] == 4'd5), .pop(tx_pop), .din(wdata[9:0]), .dout(txd), .valid(txv), .full(txf), .level(txl));

@@ -8,6 +8,7 @@ module duet_engine (
     input  wire        run,          // low: hold in the start state
     input  wire [1:0]  role,         // 0 = A, 1 = B, 2 = monitor, 3 = relay (an A on side X, a B on side Y)
     input  wire [3:0]  od,           // logical pins that are open drain
+    input  wire [3:0]  stretch,      // relay: the open-drain clock pin that side Y may hold low
     input  wire [7:0]  mval, mmask,  // MATCH compares r0 with these
     input  wire [15:0] tmo,          // 0 = no timeout
     input  wire        lose_b,       // a role that loses arbitration becomes B instead of monitor
@@ -39,9 +40,12 @@ module duet_engine (
   // Relay: ownership is the direction control. fx / fy: forward X to Y / Y to X. rm / rv: bit being replaced.
   wire relay = role == 2'd3;
   reg  [3:0] fx, fy, rm, rv; reg rep, taint; reg [1:0] rown;
+  // Clock stretching. After A's falling edge the relay holds side X low itself (hd). When the program says the clock
+  // rises, it releases side Y (ry), waits until Y is really high, and only then lets go of side X.
+  reg hd, ry; wire [3:0] hx = {4{hd}} & stretch, hy = {4{ry}} & stretch;
   wire [3:0] pins = relay ? (pinsx & ~fy) | (pinsy & fy) : pinsx;     // look at the side that is talking
-  wire [3:0] vx = (pinsy & ~rm) | (rv & rm), vy = (pinsx & ~rm) | (rv & rm);
-  assign dx = relay ? vx : d;   assign ox = relay ? fy & ~(od & vx) : oe;
+  wire [3:0] vx = (pinsy & ~rm) | (rv & rm), vy = ((pinsx | hy) & ~rm) | (rv & rm);
+  assign dx = relay ? vx & ~hx : d;   assign ox = relay ? (fy & ~(od & vx)) | hx : oe;
   assign dy = vy;               assign oy = relay ? fx & ~(od & vy) : 4'd0;
   reg [15:0] t;
   reg [7:0] sh, r0, r1, cnt; reg [3:0] snap;
@@ -130,19 +134,19 @@ module duet_engine (
     if (!rst_n) begin
       pc<=0; v<=0; t<=0; fired<=0; sh<=0; sel<=0; r0<=0; r1<=0; cnt<=0; snap<=0; d<=0; oe<=0;
       cy<=0; hold<=0; crc<=0; psel<=0; stf<=0; serr<=0; eop<=0; lev<=1'b1; lb<=1'b1; trk<=1'b1; cons<=0; lp<=0; pl<=1'b1; age<=0;
-      fx<=0; fy<=0; rm<=0; rv<=0; rep<=0; taint<=0; rown<=0;
+      fx<=0; fy<=0; rm<=0; rv<=0; rep<=0; taint<=0; rown<=0; hd<=0; ry<=0;
       live<=0; halted<=0; lost<=0; timeout<=0; ovf<=0;
     end else if (!run) begin
       pc<=0; v<=0; t<=0; fired<=0; sh<=0; sel<=0; r0<=0; r1<=0; cnt<=0; snap<=0; d<=0; oe<=0;
       cy<=0; hold<=0; crc<=0; psel<=0; stf<=0; serr<=0; eop<=0; lev<=1'b1; lb<=1'b1; trk<=1'b1; cons<=0; lp<=0; pl<=1'b1; age<=0;
-      fx<=0; fy<=0; rm<=0; rv<=0; rep<=0; taint<=0; rown<=0;
+      fx<=0; fy<=0; rm<=0; rv<=0; rep<=0; taint<=0; rown<=0; hd<=0; ry<=0;
       live<=relay ? MON : role; halted<=0; lost<=0; timeout<=0; ovf<=0;
     end else if (!halted) begin
       if (t != 16'hffff) t <= t + 16'd1;
       pl <= pins[lp]; age <= (ae == 8'hff) ? ae : ae + 8'd1;
       if (!v) v <= 1'b1;
       else if (expired) begin
-        timeout<=1'b1; oe<=0; live<=relay ? MON : role; fx<=0; fy<=0; rm<=0; rep<=0; taint<=0; fired<=0; pc<=0; v<=0; t<=0;
+        timeout<=1'b1; oe<=0; live<=relay ? MON : role; fx<=0; fy<=0; rm<=0; rep<=0; taint<=0; hd<=0; ry<=0; fired<=0; pc<=0; v<=0; t<=0;
       end else begin
         if (done) begin pc <= nx; v <= 1'b0; end
         if (relay) begin
@@ -163,6 +167,14 @@ module duet_engine (
             else if (rown == own) rep<=1'b0;
           end
           if (op == LINE && ir[27:26] == 0) taint<=1'b0;
+          if (own == 2'd0 && stretch[pa]) begin
+            if (op == EDGE) begin
+              if (edge_hit) begin hd<=!val; ry<=1'b0; end
+              else if (val && hd && ry && pinsy[pa]) hd<=1'b0;
+              else if (val && hd && due) ry<=1'b1;
+            end
+            if (op == CHOICE && hit_a && !val) hd<=1'b1;
+          end
         end
         case (op)
           EDGE: begin

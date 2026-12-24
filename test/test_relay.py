@@ -74,3 +74,22 @@ def test_usb_relay(kind,seed):
     if seed<2:
         for dp,dm in((0,1),(4,5)):
             t=sigrok(tr,{dp:'dp',dm:'dm'},10000,['-P','usb_signalling:dp=dp:dm=dm:signalling=low-speed,usb_packet','-A','usb_packet']); assert f'{kind} ADDR {ad} EP {ep}' in t and 'ACK' in t and 'rror' not in t,t
+class Slow(Engine):
+    """A real I2C target: it pulls SCL low by itself, after any falling edge and for a random time. The program knows nothing about it."""
+    def __init__(s,*a,R,longest,**k): super().__init__(*a,**k);s.R,s.longest,s.left,s.p,s.held=R,longest,0,1,0
+    def outputs(s,x,y):
+        o=super().outputs(x,y); return ((o[0][0]&~2,o[0][1]|2),o[1]) if s.left else o
+    def step(s,x,y=15):
+        c=x>>1&1
+        if s.p and not c and s.R.random()<.4: s.left=s.R.randrange(20,s.longest);s.held+=1
+        elif s.left: s.left-=1
+        s.p=c;super().step(x,y)
+@pytest.mark.parametrize('seed',range(20))
+def test_i2c_relay_clock_stretching(seed):
+    """The target holds the clock for up to ten bit times, and the relay still replaces one byte."""
+    R=random.Random(seed);p=load('i2c');n=rig(R,p,{},match=0x52<<1,mask=254);w=R.randrange(256);r=[R.randrange(256) for _ in range(2)];new=R.randrange(256)
+    n[1].e=Slow(p['words'],B,od=p['od'],depth=64,match=0xa4,mask=254,R=R,longest=1500);n[2].e=Engine(p['words'],Z,od=p['od'],depth=64,stretch=2)
+    n[0].e.tx=[(0,0xa4),(0,w),(2,255),(0,0xa5),(0,0),(0,255)];n[1].e.tx=[(0,x) for x in r];n[2].e.tx=[(0,0)]*4+[(1,new)]
+    b=Board(n);tr=b.run(900*10**6,40000);y=['S',(0xa4,0),(w,0),'S',(0xa5,0),(r[0],0),(r[1],1),'P'];x=y[:]
+    x[5]=(new,0); assert n[1].e.held>5 and decoders.i2c(bit(tr,5,4))==y,decoders.i2c(bit(tr,5,4))
+    assert decoders.i2c(bit(tr,1,0))==x and got(n[0])==[0xa4,w,0xa5,new,r[1]] and got(n[1])==[0xa4,w,0xa5,*r]

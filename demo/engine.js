@@ -1,4 +1,4 @@
-// Duet engine, ported from sw/duet/engine.py. Covers every instruction except the line-coded ones (CAN, USB, SWD).
+// Duet engine, ported from sw/duet/engine.py. Covers every instruction except the line-coded ones (CAN, USB, SWD) and relay clock stretching.
 const A=0,B=1,MON=2,RELAY=3,rev8=v=>{let r=0;for(let i=0;i<8;i++)r|=(v>>i&1)<<7-i;return r};
 class Engine{
   constructor(words,role,{od=0,match=0,mask=0}={}){Object.assign(this,{mem:words,role,od,mval:match,mmask:mask,tx:[],rx:[],pc:0,t:0,v:0,d:0,oe:0,sh:0,sel:0,r0:0,r1:0,cnt:0,cy:0,fired:0,halt:0,lost:0,snap:0,fx:0,fy:0,rm:0,rv:0,rep:0,rown:0,relay:role===RELAY,live:role===RELAY?MON:role})}

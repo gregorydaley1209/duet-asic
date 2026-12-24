@@ -33,7 +33,7 @@ class Host:
     async def run(s,m): await s.wr(2,0,m)
 async def boot(dut):
     cocotb.start_soon(Clock(dut.clk,16.666,'ns').start())
-    dut.ui_in.value=0xfc; dut.ext_low.value=0; dut.rst_n.value=0; await Timer(200,'ns'); dut.rst_n.value=1; await Timer(200,'ns'); return Host(dut)
+    dut.ui_in.value=0xfc; dut.ext_low.value=0; dut.pull.value=0xff; dut.rst_n.value=0; await Timer(200,'ns'); dut.rst_n.value=1; await Timer(200,'ns'); return Host(dut)
 def record(dut,f):
     tr=[]
     async def go():
@@ -176,3 +176,18 @@ async def usb_low_speed(dut):
     d=decoders.usb(tr,40); assert all(x[2] for x in d),d
     assert [(x[0],x[1][:-2] if x[0]&3==3 else x[1]) for x in d]==[(0x69,list(adr[:1])+d[0][1][1:]),(0x4b,[0xff,0x7e]),(0xd2,[]),(0xe1,d[0][1]),(0xc3,[1,2,3,4]),(0xd2,[]),(0x69,d[0][1]),(0x5a,[])],d
     assert (await h.rd(2,1))[0]>>16&1==0
+@cocotb.test()
+async def relay_waits_for_a_slow_target(dut):
+    """As above, but something on the target's side holds its clock low four times, for 4 to 25 us."""
+    h=await boot(dut); p=load('i2c')
+    await h.setup(0,p,A,(0,1)); await h.setup(1,p,B,(2,3),match=0x48); await h.setup(2,p,3,(0,1),y=(2,3)); await h.wr(1,2<<4|2,p['od']|2<<4)
+    async def hold():
+        for n,us in((2,4),(5,25),(4,12),(3,9)):
+            for _ in range(n):
+                while not int(dut.uio_in.value)>>3&1: await FallingEdge(dut.clk)
+                while int(dut.uio_in.value)>>3&1: await FallingEdge(dut.clk)
+            dut.ext_low.value=8; await Timer(us,'us'); dut.ext_low.value=0
+    await h.tx(1,0x15); await h.tx(2,0,(1,0x5b)); tr,task=record(dut,lambda v:v); await h.run(6); await h.tx(0,0x91,255); await h.run(7); t2=cocotb.start_soon(hold()); await Timer(170,'us'); assert t2.done(); task.cancel()
+    two=lambda c,d: decoders.i2c([(v>>c&1,v>>d&1) for v in tr])
+    assert two(3,2)==['S',(0x91,0),(0x15,1),'P'],two(3,2)
+    assert two(1,0)==['S',(0x91,0),(0x5b,1),'P'],two(1,0)

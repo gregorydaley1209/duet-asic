@@ -8,7 +8,8 @@ engine loses arbitration or fails `match`, and `role` restores it. Only A and B 
 
 **Relay.** Side X (register 1) faces A, side Y (register 7) faces B. `edge`, `choice` and `put` set the direction of
 their pins from the owner. `drv` sets it only for a pin that has none. `load O fifo` takes one queued item per byte:
-select 1 replaces the byte O is sending, anything else or an empty queue lets it pass.
+select 1 replaces the byte O is sending, anything else or an empty queue lets it pass. On a pin in the `stretch` mask, the
+relay holds side X low after A's falling edge, and at `edge A pin 1 @n` releases side Y first and side X once Y is high.
 
 **Time.** `@n` is measured in clocks since the last completed `edge` or `choice`. The timer sticks at 65,535.
 
@@ -69,7 +70,7 @@ SPI mode 0, SCK at most clk/10. Header `{write, space[2:0], addr[11:0]}`, then 3
 | 0 | `{engine, word}` | program memory (only while that engine is stopped) |
 | 1 | `{engine, 0}` | role in bits 1:0, bit 2 = loser becomes B, bit 8 flushes the FIFOs |
 | 1 | `{engine, 1}` | pin map, 4 bits for each of 4 logical pins |
-| 1 | `{engine, 2}` | open-drain mask |
+| 1 | `{engine, 2}` | `{stretch mask, open-drain mask}`, 4 bits each. `stretch` marks the open-drain clock pin that side Y may hold low (relay only) |
 | 1 | `{engine, 3}` | address mask and value |
 | 1 | `{engine, 4}` | timeout, 0 = off |
 | 1 | `{engine, 5}` | send a byte: `{select, data}` |

@@ -2,22 +2,23 @@
 step(pins) is one rising clock edge; pins is the synchronised 4-bit logical pin value before that edge."""
 A,B,M,R=0,1,2,3   # R: relay, between an A on side X (pins) and a B on side Y (pinsy)
 class Engine:
-    def __init__(s,words,role,od=0,match=0,mask=0,tmo=0,depth=8,lose=M,stuff=0,same=0,nrzi=0,inv=0,ones=0,poly0=0,poly1=0,res0=0,res1=0):
+    def __init__(s,words,role,od=0,match=0,mask=0,tmo=0,depth=8,lose=M,stuff=0,same=0,nrzi=0,inv=0,ones=0,poly0=0,poly1=0,res0=0,res1=0,stretch=0):
+        s.stretch=stretch
         s.lose,s.stuff,s.same,s.nrzi,s.inv,s.ones,s.poly,s.res=lose,stuff,same,nrzi,inv,ones,(poly0,poly1),(res0,res1)
         s.mem=list(words)+[0]*(256-len(words)); s.role,s.od,s.mval,s.mmask,s.tmo,s.depth=role,od,match,mask,tmo,depth
         s.tx=[];s.rx=[];s.reset()
     def reset(s):
         s.pc=s.t=s.v=s.d=s.oe=s.sh=s.sel=s.r0=s.r1=s.cnt=s.fired=s.halt=s.lost=s.timeout=s.ovf=0
-        s.snap=s.cy=s.crc=s.psel=s.run=s.stf=s.serr=s.eop=s.hold=0;s.lev=s.lb=s.trk=s.pl=1;s.lp=s.age=0;s.relay=s.role==R;s.live=M if s.relay else s.role;s.fx=s.fy=s.rm=s.rv=s.rep=s.rown=s.taint=0
+        s.snap=s.cy=s.crc=s.psel=s.run=s.stf=s.serr=s.eop=s.hold=0;s.lev=s.lb=s.trk=s.pl=1;s.lp=s.age=0;s.relay=s.role==R;s.live=M if s.relay else s.role;s.fx=s.fy=s.rm=s.rv=s.rep=s.rown=s.taint=s.hd=s.ry=0
     def drive(s,p,v):
         s.d=s.d&~(1<<p)|v<<p; e=not(v and s.od>>p&1); s.oe=s.oe&~(1<<p)|e<<p
-    def state(s): return (s.pc,s.t,s.v,s.d,s.oe,s.live,s.sh,s.sel,s.r0,s.r1,s.cnt,s.fired,s.halt,s.lost,s.timeout,s.ovf,s.cy,s.crc,s.psel,s.run,s.stf,s.serr,s.eop,s.hold,s.lev,s.lb,s.trk,s.lp,s.pl,s.age,s.fx,s.fy,s.rm,s.rv,s.rep,s.rown,s.taint)
+    def state(s): return (s.pc,s.t,s.v,s.d,s.oe,s.live,s.sh,s.sel,s.r0,s.r1,s.cnt,s.fired,s.halt,s.lost,s.timeout,s.ovf,s.cy,s.crc,s.psel,s.run,s.stf,s.serr,s.eop,s.hold,s.lev,s.lb,s.trk,s.lp,s.pl,s.age,s.fx,s.fy,s.rm,s.rv,s.rep,s.rown,s.taint,s.hd,s.ry)
     def pending(s): return s.stuff!=0 and s.run==s.stuff
     def outputs(s,pins,pinsy):
         """(d, oe) for side X and side Y, from registered state and the synchronised pins"""
         if not s.relay: return (s.d,s.oe),(0,0)
-        x=(pinsy&~s.rm|s.rv&s.rm)&15; y=(pins&~s.rm|s.rv&s.rm)&15
-        return (x,s.fy&~(s.od&x)),(y,s.fx&~(s.od&y))
+        x=(pinsy&~s.rm|s.rv&s.rm)&15; h=s.stretch if s.hd else 0; y=((pins|(s.stretch if s.ry else 0))&~s.rm|s.rv&s.rm)&15
+        return (x&~h,s.fy&~(s.od&x)|h),(y,s.fx&~(s.od&y))
     def direct(s,p,own):                             # the program says who owns pin p: forward from that side
         if s.relay: b=1<<p; s.fx=s.fx&~b|(own==A)<<p; s.fy=s.fy&~b|(own==B)<<p; s.rm&=~b
     def replace(s,p,bit): s.rm|=1<<p; s.rv=s.rv&~(1<<p)|bit<<p
@@ -35,12 +36,17 @@ class Engine:
             else: s.ovf=1
         def demote(to=M): s.live=to; s.oe=0
         if op in(1,2) and x>>18&1 and s.tmo and t>=s.tmo:
-            s.timeout=1; s.oe=0; s.live=M if s.relay else s.role; s.fx=s.fy=s.rm=s.rep=s.taint=0; s.fired=0; s.pc=0; s.v=0; s.t=0; return
+            s.timeout=1; s.oe=0; s.live=M if s.relay else s.role; s.fx=s.fy=s.rm=s.rep=s.taint=s.hd=s.ry=0; s.fired=0; s.pc=0; s.v=0; s.t=0; return
         if op==1 or op==13 and not (s.fx|s.fy)>>pa&1: s.direct(pa,own)   # DRV only gives an idle pin its direction
         if op==2: s.direct(pa,own); s.direct(x>>19&3,own)
+        slow=s.relay and own==A and s.stretch>>pa&1  # a clock the target may stretch: hold side X low until side Y is really high
         if op==1:
             hit=bit(pa)==val and (s.fired or not mine or x>>17&1); rdy=bool(s.tx) or not x>>16&1
             if mine and not s.fired and due and rdy: s.drive(pa,val); s.fired=1
+            if slow:
+                if hit: s.hd=int(not val); s.ry=0
+                elif val and s.hd and s.ry and pinsy>>pa&1: s.hd=0
+                elif val and s.hd and due: s.ry=1
             if hit:
                 done=True; s.t=0; s.fired=0
                 if mine and not rdy: demote(s.lose)
@@ -51,6 +57,7 @@ class Engine:
                 if s.sel==0: s.drive(pa,val)
                 else: s.drive(pb,int(s.sel==1))
                 s.fired=1
+            if slow and ga and not val: s.hd=1
             if ga or gb: done=True; s.t=0; s.fired=0; nx=s.pc+(1 if ga else 2 if bit(pb) else 3)
         elif op in(3,4) and x>>16&1:                 # line-coded bit
             p2=(pa+1)&3; diff,raw,crcf,fold,eopf,arb=(x>>k&1 for k in(22,21,20,19,18,17)); stf=s.pending() and not raw

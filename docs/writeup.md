@@ -29,9 +29,16 @@ The host can queue one item per byte: pass it, or replace it. In the tests, a ta
 receives another, and both see a correctly acknowledged transfer. With SWD, changing a byte also changes the parity bit.
 The relay computes its CRC over the bits it sent, so it corrects the parity bit without being told.
 
+**Slow targets.** An I2C target may hold the clock low to buy time. Through a plain repeater the controller would not
+notice, because the relay learns of the hold only after it has let the clock rise. With the `stretch` mask set, the relay
+holds the controller's clock low itself after every falling edge. When the program says the clock rises, it releases the
+target's side first, waits until that side is really high, and only then lets the controller go. The program is
+unchanged. It is tested with a target that holds the clock at random, up to ten bit times, while a byte is being replaced.
+
 Limits:
 
-- A target that stretches the clock for longer than the controller's low time does not work through a relay.
+- With `stretch` set, the relay times the low phase itself, so it must be loaded with the bus's bit time. Without it, the
+  relay follows the controller at any speed.
 - Do not replace bits that the program branches on: the two sides would take different paths.
 - Bit-stuffed protocols (CAN, USB) can be passed but not altered, because replacing bits changes the number of stuff
   bits. CAN was tested with the talker on side X only.
@@ -99,7 +106,7 @@ case where the model did not. On silicon, the USB device's default ACK would hav
   without knowledge of them, but both were public first, and Janus already has a finished layout and FPGA runs. The role
   idea is not claimed as new here.
 - **[Chameleon](https://github.com/vignesh-nagarajan-vn/Chameleon-ASIC)**, another entry, sits in the middle of a live I2C
-  bus and changes bytes under GDB, with a program written for that purpose. It also handles clock stretching properly.
+  bus and changes bytes under GDB, with a program written for that purpose. It handled clock stretching first, which is why ours now does too.
 - **Ng, Shyamsunder, Pham, Sampson and Laeufer, "Specifying Hardware Communication as Programs"**
   ([arXiv 2606.13659](https://arxiv.org/abs/2606.13659)) describes a language where one protocol program is both the
   driver and the monitor in hardware testing.
