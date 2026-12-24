@@ -33,6 +33,8 @@ jobs:
           make -f Makefile.engine COCOTB_RESULTS_FILE=engine.xml
           python -m cocotb_tools.check_results engine.xml
           PYTHONPATH=../sw python -m pytest -q test_relay.py test_roles.py test_more.py test_demo.py test_new.py
+          python try.py ../examples/handshake.duet -a "3c 81" -b "a5 7e" --relay --change "0:0 1:42" --rtl | tee try.log
+          grep -q 'A       0:3c 1:42 0:81 1:7e' try.log
 
       - name: Test Summary
         uses: test-summary/action@v2.6

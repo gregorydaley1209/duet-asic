@@ -25,7 +25,7 @@ def sigrok(tr,names,step,ds,args,env=None):
         r=subprocess.run(['sigrok-cli','-I',f'vcd:downsample={ds}','-i',f.name,*args],capture_output=True,text=True,timeout=300,env={**os.environ,**(env or {})})
     assert r.returncode==0,r.stderr
     return r.stdout
-def play(name,relay,seed,us,ta=(),tb=(),kb={},wires=None,mhz=60,ppm=5000,step=None,change=None,later=None,**kw):
+def play(name,relay,seed,us,ta=(),tb=(),stagger=0,kb={},wires=None,mhz=60,ppm=5000,step=None,change=None,later=None,**kw):
     """Runs one bus (A, B, monitor) or two (A - relay - B, monitor beside B). Returns nodes, samples, step."""
     R=random.Random(seed);par={k[2:]:v for k,v in kw.items() if k.startswith('p_')};cfg={k:v for k,v in kw.items() if not k.startswith('p_')}
     if mhz!=60: par['US']=mhz
@@ -35,6 +35,9 @@ def play(name,relay,seed,us,ta=(),tb=(),kb={},wires=None,mhz=60,ppm=5000,step=No
     it=lambda l:[x if isinstance(x,tuple) else (0,x) for x in l]
     n[0].e.tx,n[1].e.tx=it(ta),it(tb)
     if change: n[3].e.tx=it(change)
+    if stagger:                                      # listeners switched on in random order, the sender last
+        for x in n[1:]: x.start=R.randrange(round(stagger*1e6))
+        n[0].start=round(stagger*1e6)
     b=Board(n);step=step or P;
     def hook(now):                                   # a host that queues more for A at a given time
         nonlocal later
@@ -153,6 +156,14 @@ def test_swim(relay,seed):
     n,tr,step,b=play('swim',relay,seed,420,cmd+([] if rd else d),d if rd else [],poly0=1<<15);everyone(n,d,0)
     for t in judge(n,tr,step,relay,dict(d=0),20000,['-P','swim:swim=d','-A','swim'],dict(SIGROKDECODE_DIR=decoders('swim',50000000))):
         t='\n'.join(t); assert f'0x{ad:06x}' in t and 'nack' not in t and re.findall(r'^0x..$',t.split('address')[1],re.M)[::2]==[f'0x{z:02x}' for z in d],t
+@both
+@seeds
+def test_start_order(relay,seed):
+    """Listeners and relay are switched on first, in any order. An idle wire that nobody drives yet floats high, also when it should idle low."""
+    for name,k,ta,tb,t in(('jtag',dict(p_H=24),[0xa5,0x5a],[0xf0,0xf0],0),('mdio',{},[255]*4+[0x51,0x8a,0x12,0x34],[],0),('microwire',{},[0x45,0x12,0x34],[],0),('ws2812',{},[0x12,0x34],[],0),
+        ('i2s',{},[1,2,3,4],[],0),('swd',dict(poly0=1<<15,p_H=80),[0xa5],[1,1,2,3,4],0),('spi',dict(p_H=20),[1,2],[3,4],0),('spi_cpha1',dict(p_H=20),[1,2],[3,4],0),('i2c',{},[0xa4,0x12],[],0),('dmx512',{},[1,255,2,255],[],0),('uart',dict(p_T=100),[1,2],[],0)):
+        n,*_=play(name,relay,seed,150,ta,tb,stagger=6,**k); w=got(n[0],t)
+        for x in n[1:]: assert len(w)>1 and got(x,t)[:len(w)]==w[:len(got(x,t))] and abs(len(got(x,t))-len(w))<=(name=='i2s'),(name,[y.e.rx for y in n])
 @pytest.mark.parametrize('seed',range(4))
 @pytest.mark.parametrize('name,k,ta,tb,skip,at',[
  ('mdio',dict(us=80,kb=dict(match=3,mask=31)),[255]*4+[0x61,0x88],'dd',6,'B'),('mdio',dict(us=80),[255]*4+[0x51,0x8a,'d','d'],'',6,'A'),

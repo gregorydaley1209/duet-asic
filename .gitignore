@@ -18,3 +18,4 @@ results.xml
 build/
 .pytest_cache/
 *.xml
+test/try.log

@@ -39,6 +39,18 @@ def record(dut,f):
     async def go():
         while True: await FallingEdge(dut.clk); tr.append(f(int(dut.uio_in.value)))
     return tr,cocotb.start_soon(go())
+def spi_link(h,dut):
+    """One SPI frame as a plain function, for code that is not written for cocotb."""
+    from cocotb.task import resume
+    @resume
+    async def spi(data):
+        h.u&=~4; dut.ui_in.value=h.u; await Timer(200,'ns'); out=[]
+        for b in data:
+            v=0
+            for i in range(7,-1,-1): v=v<<1|await h.bit(b>>i&1)
+            out.append(v)
+        await Timer(150,'ns'); h.u|=4; dut.ui_in.value=h.u; await Timer(300,'ns'); return bytes(out)
+    return spi
 @cocotb.test()
 async def host_port(dut):
     h=await boot(dut); assert (await h.rd(2,2))[0]==0x44554531
@@ -206,14 +218,7 @@ async def host_driver(dut):
     from cocotb.task import bridge,resume
     from duet.host import Duet
     h=await boot(dut)
-    @resume
-    async def spi(data):
-        h.u&=~4; dut.ui_in.value=h.u; await Timer(200,'ns'); out=[]
-        for b in data:
-            v=0
-            for i in range(7,-1,-1): v=v<<1|await h.bit(b>>i&1)
-            out.append(v)
-        await Timer(150,'ns'); h.u|=4; dut.ui_in.value=h.u; await Timer(300,'ns'); return bytes(out)
+    spi=spi_link(h,dut)
     @resume
     async def wait(us): await Timer(us,'us')
     @bridge
@@ -226,3 +231,32 @@ async def host_driver(dut):
         s=c.status(3); assert s['received']==0 and not s['overflow'] and s['live']=='-' and not c.fight()
         c.stop(0,1,2,3); assert c.read(2,0)==[0]
     await user()
+@cocotb.test()
+async def polling_loses_nothing(dut):
+    """The host reads the report queue all the time, also while it is empty. Every byte must arrive exactly once."""
+    h=await boot(dut); p=load('uart',T=61); R=random.Random(9); msg=[R.randrange(256) for _ in range(40)]; todo=msg[:]; got=[]
+    await h.setup(0,p,A,(0,)); await h.setup(1,p,B,(0,)); await h.run(2); await h.run(3)
+    for k in range(400):
+        if todo and k%3==0: await h.tx(0,todo.pop(0))
+        got+=[b for t,b in await h.rx(1,1+k%4)]
+        if len(got)>=40: break
+    assert got==msg,(len(got),got[:8],msg[:8])
+@cocotb.test()
+async def corners(dut):
+    """What a host relies on and the protocol tests do not touch: interrupt, bus-fight flag, write protection, full queues, flush."""
+    from duet.asm import assemble
+    h=await boot(dut); irq=lambda:int(dut.uo_out.value)>>1&1
+    st=lambda w:dict(rx=w>>18&15,tx=w>>14&15,ovf=w>>13&1,halt=w>>10&1)
+    async def status(e): return st((await h.rd(1,e<<4|7))[0])
+    assert not irq()
+    p=load('uart',T=61); await h.setup(0,p,A,(0,)); await h.tx(0,*range(10)); assert (await status(0))['tx']==8        # two too many: refused
+    await h.setup(0,p,A,(0,)); assert (await status(0))['tx']==0                                                      # register 0 bit 8 flushes
+    await h.setup(1,p,B,(0,)); await h.tx(0,*range(8)); await h.run(2); await h.run(3); await Timer(20,'us'); assert irq()
+    before=(await h.rd(0,1)); await h.wr(0,3,0xdeadbeef); await Timer(90,'us')
+    await h.rx(0,8); got=[b for t,b in await h.rx(1,12)]; assert got==list(range(8)) and not irq(),got                                   # reading past the end gives nothing
+    await h.run(0); assert (await h.rd(0,3))[0]==p['words'][3]                                                          # memory of a running engine is protected
+    q=assemble('.pins d\n.od\n drv A d 1\n push imm=7 tag=1\n l: jmp l'); r=assemble('.pins d\n.od\n drv A d 0\n end')
+    await h.setup(2,q,A,(4,)); await h.setup(3,r,A,(4,)); await h.wr(2,1,0); await h.run(4); assert (await h.rd(2,1))[0]>>16&1==0
+    await h.run(12); assert (await h.rd(2,1))[0]>>16&1==1 and (await status(3))['halt']==1 and await h.rx(2)==[(1,7)]    # one drives high, one low
+    await h.run(0); await h.wr(2,1,0); assert (await h.rd(2,1))[0]>>16&1==0
+    s=assemble('.pins d\n.od\n l: push imm=1 tag=0\n jmp l'); await h.setup(2,s,M,(4,)); await h.run(4); f=await status(2); assert f['rx']==8 and f['ovf']==1

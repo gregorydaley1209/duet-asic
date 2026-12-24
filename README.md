@@ -27,7 +27,7 @@ talking. A Duet program already says so. **No protocol here has a relay program.
 > Status: laid out by GitHub Actions with no timing, routing or LVS errors, and it passes Tiny Tapeout's precheck. The
 > chip tests also pass on the gate-level netlist. Slow corner: 66 MHz. Nothing has been tested on hardware.
 
-[**Live demo**](https://gregorydaley1209.github.io/duet-asic/demo/) (the engine in your browser) · [Write-up](docs/writeup.md) · [New protocols on finished hardware](docs/new-protocols.md) · [Instruction set](docs/isa.md) · [Datasheet](docs/info.md) · [Host driver](sw/duet/host.py)
+[**Live demo**](https://gregorydaley1209.github.io/duet-asic/demo/) (the engine in your browser) · [Write-up](docs/writeup.md) · [New protocols on finished hardware](docs/new-protocols.md) · [**Try your own protocol**](docs/try-it.md) · [Instruction set](docs/isa.md) · [Datasheet](docs/info.md) · [Host driver](sw/duet/host.py)
 
 ## Protocols the chip was designed around
 
@@ -37,7 +37,7 @@ talking. A Duet program already says so. **No protocol here has a relay program.
 | [SPI modes 0, 2](sw/programs/spi.duet) and [1, 3](sw/programs/spi_cpha1.duet) | 26 each | yes | yes | yes |
 | [I2C](sw/programs/i2c.duet), arbitration, repeated START, clock stretching (also through the relay) | 61 | yes | yes | yes |
 | [CAN 2.0A](sw/programs/can.duet), arbitration, CRC, up to 1 Mbit/s | 70 | yes | pass only | yes |
-| [SWD](sw/programs/swd.duet), hardware parity | 81 | yes | yes | yes |
+| [SWD](sw/programs/swd.duet), hardware parity | 82 | yes | yes | yes |
 | [USB low speed](sw/programs/usb_ls.duet), IN / OUT / SETUP transactions | 189 | yes | pass only | yes |
 
 ## Protocols it was not designed for
@@ -50,9 +50,18 @@ programs for them. The RTL and the assembler did not change.
 - **14 of 16 also work through the relay**, again without a line written for it.
 - S/PDIF is too fast for the host port, and 1-Wire cannot pass a relay. The [list](docs/new-protocols.md) says why.
 
-## Run it
+## Try your own
 
-    cd test && pip install -r requirements.txt        # also needs iverilog; sigrok-cli and yosys + z3 are optional
+    cd test && pip install -r requirements.txt
+    python3 try.py ../examples/handshake.duet -a "3c 81" -b "a5 7e"                  # every role, one made-up protocol
+    python3 try.py ../examples/handshake.duet -a "3c 81" -b "a5 7e" --relay --change "0:0 1:42"
+    python3 try.py ../examples/handshake.duet -a "3c 81" -b "a5 7e" --rtl             # loaded into the chip's RTL over SPI
+
+Edit the file and run it again. [Five-minute guide](docs/try-it.md).
+
+## Run the tests
+
+    # in test/, with iverilog installed; sigrok-cli and yosys + z3 are optional
     PYTHONPATH=../sw python3 -m pytest test_relay.py test_roles.py test_more.py test_new.py test_demo.py   # every role, each chip on its own mismatched clock
     make                                              # the whole chip through its pins
     make -f Makefile.engine                           # RTL against the reference model, every register, every clock

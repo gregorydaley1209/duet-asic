@@ -1,0 +1,30 @@
+; A made-up protocol, for you to change. Three wires: request, acknowledge, data.
+; Role A sends one byte. Role B answers with one byte. Every bit is a full handshake, so no clock rate is agreed.
+.param T 6              ; clocks to wait before moving a wire
+.pins req ack d
+        drv  A req 0
+        drv  B ack 0
+        edge A req 0                  ; whoever starts first waits until both wires are driven low
+        edge B ack 0
+top:    load A fifo wait              ; A waits until its host has queued a byte
+        set  8
+ask:    put  A:d                      ; A owns the data wire
+        edge A req 1 @T               ; A raises request. Everybody waits until it is high, and restarts the timer
+        get  A:d                      ; everybody samples
+        edge B ack 1 @T
+        edge A req 0 @T
+        edge B ack 0 @T
+        loop ask
+        push r0 tag=0                 ; everybody reports the byte
+        load B fifo else=255
+        set  8
+answer: put  B:d                      ; now B owns the data wire, on the same handshake
+        edge A req 1 @T
+        edge B ack 1 @T
+        get  B:d
+        edge A req 0 @T
+        edge B ack 0 @T
+        loop answer
+        put  -:d                      ; nobody owns it
+        push r0 tag=1
+        jmp  top

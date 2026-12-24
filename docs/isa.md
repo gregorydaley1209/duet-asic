@@ -75,7 +75,7 @@ SPI mode 0, SCK at most clk/10. Header `{write, space[2:0], addr[11:0]}`, then 3
 | 1 | `{engine, 4}` | timeout, 0 = off |
 | 1 | `{engine, 5}` | send a byte: `{select, data}` |
 | 1 | `{engine, 6}` | read: `{valid, ..., tag, data}` |
-| 1 | `{engine, 7}` | read status; write: pin map of side Y |
+| 1 | `{engine, 7}` | write: pin map of side Y; read: status `{reports waiting[21:18], bytes to send[17:14], overflow 13, timeout 12, lost 11, halted 10, live role[9:8], pc[7:0]}` |
 | 1 | `{engine, 8}` | `{CRC starts at ones, invert CRC, NRZI, stuff on equal bits, stuff length[2:0]}` |
 | 1 | `{engine, 9}`, `{engine, 10}` | polynomials 0 and 1, 16 bits, left aligned |
 | 1 | `{engine, 11}` | expected CRC remainders `{poly 1, poly 0}`, 16 bits each |

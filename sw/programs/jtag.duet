@@ -4,6 +4,7 @@
 .param H 12             ; half clock period
 .pins tck tms tdi tdo
         drv  A tck 0
+        edge A tck 0                  ; whoever starts first waits for the idle level
 top:    load A fifo wait
         load B fifo else=255
         set  4

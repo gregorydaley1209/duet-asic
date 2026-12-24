@@ -14,8 +14,8 @@ module tt_um_gdaley_duet (
   always @(posedge clk or negedge rst_n) if (!rst_n) rs <= 0; else rs <= {rs[0],1'b1};
 
   // ---- host port -------------------------------------------------------------------------------
-  wire miso, wr, rd, rd_done; wire [2:0] space; wire [11:0] addr; wire [31:0] wdata; reg [31:0] rdata;
-  duet_host host (.clk, .rst_n(rstn), .sck(ui_in[0]), .mosi(ui_in[1]), .cs_n(ui_in[2]), .miso, .wr, .rd, .rd_done, .space, .addr, .wdata, .rdata);
+  wire miso, wr, rd, rd_done, seen; wire [2:0] space; wire [11:0] addr; wire [31:0] wdata; reg [31:0] rdata;
+  duet_host host (.clk, .rst_n(rstn), .sck(ui_in[0]), .mosi(ui_in[1]), .cs_n(ui_in[2]), .miso, .wr, .rd, .rd_done, .seen, .space, .addr, .wdata, .rdata);
   wire [1:0] he = addr[5:4];
   wire reg_wr = wr && space == 3'd1;
   reg [N-1:0] run; reg fight;
@@ -72,7 +72,7 @@ module tt_um_gdaley_duet (
       .tx_data(txd), .tx_valid(txv), .tx_pop, .tx_flush, .rx_data(rxi), .rx_push, .rx_full(rxf), .live, .halted, .lost, .timeout, .ovf);
     wire flush = sel && addr[3:0] == 4'd0 && wdata[8];
     duet_fifo #(.W(10), .L(3)) txq (.clk, .rst_n(rstn), .flush(flush | tx_flush), .push(sel && addr[3:0] == 4'd5), .pop(tx_pop), .din(wdata[9:0]), .dout(txd), .valid(txv), .full(txf), .level(txl));
-    duet_fifo #(.W(11), .L(3)) rxq (.clk, .rst_n(rstn), .flush(flush), .push(rx_push), .pop(rd_done && space == 3'd1 && he == e && addr[3:0] == 4'd6), .din(rxi), .dout(rxo), .valid(rxv), .full(rxf), .level(rxl));
+    duet_fifo #(.W(11), .L(3)) rxq (.clk, .rst_n(rstn), .flush(flush), .push(rx_push), .pop(rd_done && seen && space == 3'd1 && he == e && addr[3:0] == 4'd6), .din(rxi), .dout(rxo), .valid(rxv), .full(rxf), .level(rxl));
     assign rxw[e] = rxv ? {1'b1, 20'd0, rxo} : 32'd0;
     assign st[e]  = {10'd0, rxl, txl, ovf, timeout, lost, halted, live, pc};
     assign want[e] = rxv | halted | timeout | ovf | lost;

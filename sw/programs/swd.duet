@@ -55,6 +55,7 @@ K:      m fold
         P                               ; parity: sent by the owner, checked by everybody
 .endm
         drv  A clk 0
+        edge A clk 0                    ; whoever starts first waits for the idle level
 top:    load A fifo wait rev
         set  8
 rq:     abit raw

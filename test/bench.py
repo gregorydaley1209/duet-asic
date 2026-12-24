@@ -2,7 +2,7 @@
 Each chip has the real chip's pin path: registered outputs and two-flop input synchronisers."""
 from duet.engine import Engine
 class Node:
-    def __init__(s,eng,period,phase,x=range(4),y=range(4)): s.x,s.y=list(x),list(y);s.e=eng;s.period=period;s.next=phase;s.o=(0,0);s.s1=s.s2=255
+    def __init__(s,eng,period,phase,x=range(4),y=range(4),start=0): s.start=start;s.x,s.y=list(x),list(y);s.e=eng;s.period=period;s.next=phase;s.o=(0,0);s.s1=s.s2=255
 class Board:
     def __init__(s,nodes): s.n=nodes;s.force=0;s.fight=0
     def level(s):
@@ -21,5 +21,6 @@ class Board:
             for m,(d,oe) in zip((x.x,x.y),x.e.outputs(px,py)):
                 for i,q in enumerate(m):
                     if oe>>i&1: o[1]|=1<<q; o[0]|=(d>>i&1)<<q
-            x.e.step(px,py); x.o=tuple(o); x.next+=x.period
+            if now>=x.start: x.e.step(px,py); x.o=tuple(o)          # not switched on yet: drives nothing
+            x.next+=x.period
         return tr

@@ -5,6 +5,7 @@
 .param PER 75           ; 1.25 us
 .pins d
         drv  A d 0
+        edge A d 0                    ; whoever starts first waits for the idle level
 top:    load A fifo wait
         set  8
 bit:    edge A d 1 @PER-T1

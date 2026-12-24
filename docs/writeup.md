@@ -56,7 +56,7 @@ first. Then we [published a list](new-protocols.md) of sixteen more protocols, a
 The RTL and the assembler did not change. The commit history shows the order.
 
 - **Fifteen of sixteen work** as controller, target and monitor. sigrok reads the wires. Most programs have fewer than 60
-  words; WS2812 needs 10, JTAG 14.
+  words; WS2812 needs 11, JTAG 15.
 - **Fourteen also work through the relay.** Nobody wrote a relay for them. That is the claim of this design, tested on
   programs that did not exist when the relay was built.
 - Six can also have their data changed on the way (JTAG, MDIO, LIN, DMX512, Microwire, I2S).
@@ -89,7 +89,8 @@ It routes cleanly in 8x4 tiles at 48% utilisation:
 | Power, tool estimate at 1.2 V | 11 mW |
 
 LibreLane's voltage-drop report stops at this SRAM, because the outline marks a gap between two power columns as blocked
-where the layout has no metal. `scripts/ir_drop.py` runs the same analysis on the finished layout without that marking, and
+where the layout has no metal. The chip is built with the original outline and Tiny Tapeout's `ExtendPowerStripes` step.
+`scripts/ir_drop.py` then repeats the analysis on the finished layout, with that marking removed for the analysis only, and
 the `power` workflow repeats it after every layout. All power shapes are connected. The worst static drop is 2 mV per
 supply if current enters at one end of the stripes only, and 5 mV if every signal also switches every second clock.
 
@@ -131,6 +132,13 @@ identical to a correct one, so no wire decoder can see it. It takes a check on *
 **The edge that arrived while nobody was looking.** At 1 Mbit/s a listener noticed a resynchronising edge only when it
 reached its next `get`, up to 14 clocks late. The hardware now records when the edge came, and a busy engine re-times to
 that moment.
+
+**The report that vanished.** To let a visitor try their own program, we wrote a small tool that polls the chip the way a real
+host would. Bytes went missing. If a report arrived while the host was reading the empty queue, the chip removed it without
+sending it. Every earlier test waited for the traffic to finish before it read, so none could see this. In the new test, a
+polling host got none of 40 bytes before the fix, and all 40 after. The same tool showed that some programs misread the
+first bit if the listener was switched on before the sender. Tests by the author follow the author's habits. We then planted
+bugs in the host port, queues and pin logic as well, not only in the engine.
 
 **Model and RTL disagreed about one default byte.** Random programs found that the RTL bit-reversed a default value in a
 case where the model did not. On silicon, the USB device's default ACK would have been wrong.

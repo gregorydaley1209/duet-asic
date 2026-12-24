@@ -16,6 +16,7 @@
         edge A mdc 1 @H
 .endm
         drv  A mdc 0
+        edge A mdc 0                  ; whoever starts first waits for the idle level
 top:    set  y 4
 pre:    load A fifo wait
         set  8

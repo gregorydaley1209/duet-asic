@@ -1,7 +1,7 @@
 # Sixteen protocols the chip was not designed for
 
-The hardware was designed around UART, SPI, I2C, CAN, SWD and low-speed USB. Its last change was commit `d0cbf29`. This
-list was committed after that, and before any program on it was written. The rule for the test:
+The hardware was designed around UART, SPI, I2C, CAN, SWD and low-speed USB. Its last change before this test was commit
+`d0cbf29`. This list was committed after that (`fd6a019`), and before any program on it was written. The rule for the test:
 
 1. The RTL and the assembler stay as they are. Only new files in `sw/programs/` are allowed.
 2. Every protocol is tried in all four roles: A, B, monitor and relay.
@@ -14,25 +14,25 @@ kinds of wire: clocked and unclocked, one-way and shared, pulse widths, Manchest
 ## Results
 
 **15 of 16 work on one bus, as controller, target and monitor. 14 of 16 also work through a relay.** The RTL and the
-assembler did not change. `test/test_new.py` holds the tests: random data, every chip on its own clock (up to 0.5% off),
+assembler did not change for them. (Later we fixed one bug in the SPI host port, which no program depends on.) `test/test_new.py` holds the tests: random data, every chip on its own clock (up to 0.5% off),
 sigrok reading both sides of the relay.
 
 | | Protocol | Program | Words | A / B / monitor | Relay |
 |---|---|---|---|---|---|
-| 1 | JTAG | [jtag](../sw/programs/jtag.duet) | 14 | yes | yes, can change bits |
+| 1 | JTAG | [jtag](../sw/programs/jtag.duet) | 15 | yes | yes, can change bits |
 | 2 | PS/2, both directions, parity in hardware | [ps2](../sw/programs/ps2.duet) | 58 | yes | pass only (c) |
 | 3 | 1-Wire: reset, presence, read and write | [onewire](../sw/programs/onewire.duet) | 38 | yes | **no** (a) |
-| 4 | MDIO clause 22, read and write | [mdio](../sw/programs/mdio.duet) | 71 | yes | yes, can change bytes |
+| 4 | MDIO clause 22, read and write | [mdio](../sw/programs/mdio.duet) | 72 | yes | yes, can change bytes |
 | 5 | LIN | [lin](../sw/programs/lin.duet) | 69 | yes | yes, can change bytes |
 | 6 | DMX512 | [dmx512](../sw/programs/dmx512.duet) | 27 | yes | yes, can change bytes |
-| 7 | WS2812 | [ws2812](../sw/programs/ws2812.duet) | 10 | yes | pass only (b) |
+| 7 | WS2812 | [ws2812](../sw/programs/ws2812.duet) | 11 | yes | pass only (b) |
 | 8 | NEC infrared | [nec](../sw/programs/nec.duet) | 27 | yes | pass only (b) |
 | 9 | RC-5 infrared | [rc5](../sw/programs/rc5.duet) | 26 | yes | pass only (b) |
 | 10 | DALI, command and answer | [dali](../sw/programs/dali.duet) | 46 | yes | pass only (b) |
 | 11 | HDMI-CEC, with acknowledge | [cec](../sw/programs/cec.duet) | 40 | yes | pass only (b) |
 | 12 | Wiegand | [wiegand](../sw/programs/wiegand.duet) | 13 | yes | pass only (b) |
-| 13 | Microwire, read and write | [microwire](../sw/programs/microwire.duet) | 41 | yes | yes, can change bytes |
-| 14 | I2S, 16-bit stereo | [i2s](../sw/programs/i2s.duet) | 50 | yes | yes, can change bytes |
+| 13 | Microwire, read and write | [microwire](../sw/programs/microwire.duet) | 42 | yes | yes, can change bytes |
+| 14 | I2S, 16-bit stereo | [i2s](../sw/programs/i2s.duet) | 51 | yes | yes, can change bytes |
 | 15 | SWIM, read and write, parity in hardware | [swim](../sw/programs/swim.duet) | 197 | yes | pass only (b) |
 | 16 | S/PDIF | none | | **no** (d) | **no** (d) |
 

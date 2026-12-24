@@ -24,6 +24,7 @@ K:      bit
 .endm
         drv  A sck 0
         drv  A ws 0
+        edge A sck 0                  ; whoever starts first waits for the idle level
         load A fifo wait
         edge A ws 1 @H                ; a receiver that joins late starts here
         edge A ws 0 @H

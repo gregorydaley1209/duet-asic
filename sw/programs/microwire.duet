@@ -5,6 +5,7 @@
 .pins cs sk di do
         drv  A cs 0
         drv  A sk 0
+        edge A cs 0                   ; whoever starts first waits for the idle level
 top:    load A fifo wait
         edge A cs 1 @H
         drv  A di 1                   ; start bit
