@@ -12,3 +12,4 @@ for f in sorted(run.glob('*stapostpnr/*/checks.rpt')):
         i=t.find(name)
         if i>=0: print('\n'.join('REPORT   '+l for l in t[i:].split('\n')[:14]))
 for f in sorted(run.glob('*stapostpnr/*slow*/max.rpt')): print('\n'.join('REPORT path '+l for l in f.read_text().split('\n')[:75]))
+for f in sorted(run.glob('*stapostpnr/*fast*/min.rpt')): print('\n'.join('REPORT hold path '+l for l in f.read_text().split('\n')[:75]))
