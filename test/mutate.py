@@ -22,13 +22,18 @@ C={'project.sv':[("rd_done && seen && space","rd_done && space"),("low[e][p] = |
  'duet_host.sv':[("&& space != 3'd1) addr","&& 1) addr"),("addr <= addr + 12'd1","addr <= addr"),("fall && !hdr","fall"),("else begin rd_done<=1'b1; bump<=1'b1; end","else rd_done<=1'b1;"),("if (cs[1]) begin n<=0; hdr<=1'b1;","if (cs[1]) begin hdr<=1'b1;")],
  'duet_fifo.sv':[("pu = push & ~full","pu = push"),("po = pop & valid","po = pop"),("{{L{1'b0}},pu} - {{L{1'b0}},po}","{{L{1'b0}},pu}"),("else if (flush) begin rp<=0; wp<=0; level<=0; end","else if (flush) begin rp<=0; wp<=0; end")]}
 if 'chip' in sys.argv: M,miss=[],[]                                # python3 mutate.py chip: only the second set
-def chip(): return subprocess.run('rm -f results.xml; make 2>&1',shell=True,capture_output=True,text=True,cwd=root/'test').stdout
-assert 'FAIL=0' in chip(),'the chip tests must pass before a bug is planted'
-for name,L in C.items():
-    f=root/'src'/name; o=f.read_text()
-    for a,b in L:
-        assert o.count(a)==1,(a,o.count(a)); f.write_text(o.replace(a,b))
-        r=chip()
-        k='FAIL=0' not in r; print('caught' if k else 'MISSED',':',a,'->',b or '(removed)',flush=True); miss+=[a]*(not k); M.append((a,b))
-    f.write_text(o)
+def chip(name=None,a=None,b=None):
+    """Runs the chip tests on a copy with one bug. True if every test passed. A chip that hangs is a chip that failed."""
+    with tempfile.TemporaryDirectory() as t:
+        d=pathlib.Path(t)/'duet'; shutil.copytree(root,d,ignore=shutil.ignore_patterns('sim_build'))
+        if name: f=d/'src'/name; o=f.read_text(); assert o.count(a)==1,(a,o.count(a)); f.write_text(o.replace(a,b))
+        try: r=subprocess.run(['timeout','-k','5','600','make'],capture_output=True,text=True,cwd=d/'test').stdout
+        except UnicodeDecodeError: r=''
+        return ' FAIL=0' in r
+assert chip(),'the chip tests must pass before a bug is planted'
+from concurrent.futures import ThreadPoolExecutor
+L=[(n,a,b) for n in C for a,b in C[n]]
+with ThreadPoolExecutor(max_workers=2) as x:
+    for (n,a,b),ok in zip(L,x.map(lambda q:chip(*q),L)):
+        print('MISSED' if ok else 'caught',':',n,a,'->',b or '(removed)',flush=True); M.append((a,b)); miss+=[a]*ok
 print(len(M)-len(miss),'of',len(M),'caught'); sys.exit(bool(miss))
