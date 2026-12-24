@@ -24,7 +24,7 @@ talking. A Duet program already says so. **No protocol here has a relay program.
 
 *One I2C read, from the simulation ([script](docs/make_figure.py)). Three engines, one program, three roles.*
 
-> Status: laid out by GitHub Actions with no timing, routing or LVS errors, and it passes Tiny Tapeout's precheck. The
+> Status: laid out by GitHub Actions with no timing, routing, slew or LVS errors, and it passes Tiny Tapeout's precheck. The
 > chip tests also pass on the gate-level netlist. Slow corner: 66 MHz. Nothing has been tested on hardware.
 
 [**Live demo**](https://gregorydaley1209.github.io/duet-asic/demo/) (the engine in your browser) · [Write-up](docs/writeup.md) · [New protocols on finished hardware](docs/new-protocols.md) · [**Try your own protocol**](docs/try-it.md) · [Instruction set](docs/isa.md) · [Datasheet](docs/info.md) · [Host driver](sw/duet/host.py)
@@ -45,8 +45,8 @@ sensor would rarely produce.
 
 ## Protocols it was not designed for
 
-After the last hardware change, we [published a list](docs/new-protocols.md) of sixteen more protocols, and only then wrote
-programs for them. The RTL and the assembler did not change.
+With the hardware finished, we [published a list](docs/new-protocols.md) of sixteen more protocols, and only then wrote
+programs for them. The RTL and the assembler did not change for them. (One bug in the SPI host port was fixed later.)
 
 - **15 of 16 work** as controller, target and monitor, read back by sigrok: JTAG, PS/2, 1-Wire, MDIO, LIN, DMX512, WS2812,
   NEC, RC-5, DALI, HDMI-CEC, Wiegand, Microwire, I2S and SWIM. Most programs have fewer than 60 words.

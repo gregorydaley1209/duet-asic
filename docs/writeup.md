@@ -53,7 +53,8 @@ Limits:
 
 A programmable chip should run protocols its designer did not think of. To test that fairly, we finished the hardware
 first. Then we [published a list](new-protocols.md) of sixteen more protocols, and only after that wrote programs for them.
-The RTL and the assembler did not change. The commit history shows the order.
+The RTL and the assembler did not change for them. The commit history shows the order. It also shows one later fix in the
+SPI host port, described [below](#bugs-worth-telling), which no program depends on.
 
 - **Fifteen of sixteen work** as controller, target and monitor. sigrok reads the wires. Most programs have fewer than 60
   words; WS2812 needs 11, JTAG 15.
@@ -77,16 +78,16 @@ role therefore holds the same values and knows when the next bit is a stuff bit.
 
 **Layout.** The first attempt failed: the design was too dense to route on the three signal layers. The version here is
 about a third smaller, from four logical pins per engine instead of eight, 16-bit CRCs instead of 32, and shorter queues.
-It routes cleanly in 8x4 tiles at 48% utilisation:
+It routes cleanly in 8x4 tiles at 49% utilisation:
 
 | | |
 |---|---|
 | Speed, slow corner (1.08 V, 125 C) | 66 MHz, for a 60 MHz target. The slowest path starts at the SRAM |
 | Setup, hold, routing, antenna and LVS errors | 0 |
-| Slow signal edges | 1 logic net, 9% over the cell library's limit in the slow corner. None at the SRAMs |
+| Slow signal edges, overloaded outputs | 0 |
 | Tiny Tapeout precheck | passes |
 | All chip tests on the netlist extracted from the layout flow, without wire delays | pass |
-| Power, tool estimate at 1.2 V | 11 mW |
+| Power, tool estimate at 1.2 V | 12 mW |
 
 LibreLane's voltage-drop report stops at this SRAM, because the outline marks a gap between two power columns as blocked
 where the layout has no metal. The chip is built with the original outline and Tiny Tapeout's `ExtendPowerStripes` step.
@@ -105,7 +106,7 @@ the important checks come from outside or attack the tests themselves.
 | decoders written from the standards, sharing no code with the chip | wire errors, and what sigrok does not report |
 | every chip on its own clock, up to 2% apart (5,000 ppm for USB, 2,000 for CAN) | timing that only works in lockstep |
 | RTL against the model: every register, every clock, thousands of random programs | RTL errors |
-| planted bugs, in the RTL and in the proofs | tests and proofs that cannot fail |
+| 63 planted bugs: 36 in the engine, 19 in the rest of the chip, 8 in the proofs | tests and proofs that cannot fail |
 
 Two properties are proved with yosys and z3:
 
@@ -138,7 +139,9 @@ host would. Bytes went missing. If a report arrived while the host was reading t
 sending it. Every earlier test waited for the traffic to finish before it read, so none could see this. In the new test, a
 polling host got none of 40 bytes before the fix, and all 40 after. The same tool showed that some programs misread the
 first bit if the listener was switched on before the sender. Tests by the author follow the author's habits. We then planted
-bugs in the host port, queues and pin logic as well, not only in the engine.
+bugs in the host port, queues and pin logic as well, not only in the engine. Four of the first nineteen got through. Two
+changed nothing the chip does, and we replaced them. The other two showed missing tests: nobody had aborted a transfer
+halfway, and nobody had measured the delay from pin to pin.
 
 **Model and RTL disagreed about one default byte.** Random programs found that the RTL bit-reversed a default value in a
 case where the model did not. On silicon, the USB device's default ACK would have been wrong.
