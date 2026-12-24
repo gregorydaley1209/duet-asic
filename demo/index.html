@@ -1,0 +1,134 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The box in the middle</title>
+<meta name="claude:search" content="Interactive simulation of the Duet protocol chip relaying an I2C temperature reading. Set what the sensor sends, choose whether the relay changes it, and scrub through the bus one bit at a time to see who is talking. Light blue page with two live waveforms and pink highlights.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#e3f3f9);--soft:light-dark(#c3e2ed,#0d3546);--mut:light-dark(#3b5a67,#9dbdca);--a:light-dark(#0b6f96,#5cc6ee);--b:light-dark(#d3155f,#ff6ba3);--on:light-dark(#fff,#06222e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,3.5vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.in{max-width:1180px;margin:auto}
+h1,h2,output,.n{font-family:"Space Grotesk",system-ui,sans-serif;font-weight:500}
+h1{font-size:clamp(32px,5vw,52px);line-height:1.05;margin:0 0 12px;text-wrap:balance}h2{font-size:26px;line-height:1.15;margin:0 0 10px}
+p{max-width:66ch;margin:0 0 12px}
+.ends{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);gap:12px;margin:26px 0 18px;align-items:end}
+.ends>div:nth-child(2){text-align:center}.ends>div:last-child{text-align:right}
+.n{font-size:clamp(38px,9vw,84px);line-height:1;font-variant-numeric:tabular-nums;display:block}
+.a{color:var(--a)}.b{color:var(--b)}small{font-size:14px;color:var(--mut);display:block}
+#arrow{font-size:clamp(30px,6vw,60px);line-height:1;display:block}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:18px 32px;margin:0 0 20px}
+label{font-weight:500;display:block}label output{float:right;font-size:20px}
+input[type=range]{width:100%;height:44px;accent-color:var(--b);margin:0}
+.chk{display:flex;gap:10px;align-items:center;min-height:44px}.chk input{width:22px;height:22px;accent-color:var(--b)}
+.scroll{overflow-x:auto}svg{display:block;width:100%;min-width:740px;height:330px}
+svg text{font:500 13px Inter,system-ui,sans-serif;fill:var(--mut)}
+.now{background:var(--soft);padding:16px 18px;margin-top:12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px 28px}
+.now b{display:block;font-weight:600}code{font:500 15px ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
+.btn{display:flex;gap:10px;margin-top:12px}button{font:500 16px Inter,system-ui,sans-serif;min-height:44px;padding:0 18px;border:0;background:var(--ink);color:var(--bg);cursor:pointer}
+:focus-visible{outline:3px solid var(--b);outline-offset:2px}
+.dark{background:var(--soft)}.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:28px 48px}
+a{color:inherit}
+</style>
+<section class="band"><div class="in">
+<h1>The box in the middle changes a reading, and the bus still looks normal</h1>
+<p>A controller asks a temperature sensor for a value over I2C. A Duet relay sits in the wire between them. All three run the <b>same 61-word program</b>, live in this page.</p>
+<div class="ends"><div><output class="n b" id="sent" for="sensor"></output><small>the sensor sent</small></div><div><span id="arrow" aria-hidden="true">→</span><small id="mode"></small></div><div><output class="n" id="got"></output><small>the controller received</small></div></div>
+<div class="ctl">
+<div><label for="sensor">Sensor reads <output id="so"></output></label><input type="range" id="sensor" min="0" max="99" value="21"></div>
+<div><label for="fake">Relay says <output id="fo"></output></label><input type="range" id="fake" min="0" max="99" value="91"></div>
+<label class="chk"><input type="checkbox" id="on" checked> Let the relay change the byte</label>
+</div>
+<div class="scroll"><svg id="w" role="img" aria-label="I2C waveforms on both sides of the relay"></svg></div>
+<label for="pos">Move through the transfer</label><input type="range" id="pos" min="0" max="1000" value="700">
+<div class="now" aria-live="polite"><div><small>On the wire</small><b id="what"></b></div><div><small>Who owns the data wire</small><b id="who"></b></div><div><small>What the relay is running</small><code id="src"></code></div></div>
+<div class="btn"><button id="prev">Previous bit</button><button id="next">Next bit</button></div>
+</div></section>
+<section class="band dark"><div class="in two">
+<div><h2>The direction problem</h2><p>I2C sends data both ways on one wire. For every bit, a box in the middle has to know which side is talking. Guess wrong and it fights the bus.</p></div>
+<div><h2>The program already knows</h2><p>A Duet instruction names the owner of each action. <code>put B:sda</code> means the sensor's side is talking, so the relay passes that bit toward the controller. No relay program was written.</p></div>
+</div></section>
+<section class="band"><div class="in"><p><small>This page runs a JavaScript port of the chip's reference model, checked against that model on every clock. It is a simulation: the chip has not been made. <a href="https://github.com/gregorydaley1209/duet-asic">Source and write-up</a></small></p></div></section>
+<script>
+{
+// Duet engine, ported from sw/duet/engine.py. Covers every instruction except the line-coded ones (CAN, USB, SWD).
+const A=0,B=1,MON=2,RELAY=3,rev8=v=>{let r=0;for(let i=0;i<8;i++)r|=(v>>i&1)<<7-i;return r};
+class Engine{
+  constructor(words,role,{od=0,match=0,mask=0}={}){Object.assign(this,{mem:words,role,od,mval:match,mmask:mask,tx:[],rx:[],pc:0,t:0,v:0,d:0,oe:0,sh:0,sel:0,r0:0,r1:0,cnt:0,cy:0,fired:0,halt:0,lost:0,snap:0,fx:0,fy:0,rm:0,rv:0,rep:0,rown:0,relay:role===RELAY,live:role===RELAY?MON:role})}
+  drive(p,v){this.d=this.d&~(1<<p)|v<<p;this.oe=this.oe&~(1<<p)|(v&&this.od>>p&1?0:1)<<p}
+  outputs(x,y){if(!this.relay)return[[this.d,this.oe],[0,0]];const a=(y&~this.rm|this.rv&this.rm)&255,b=(x&~this.rm|this.rv&this.rm)&255;return[[a,this.fy&~(this.od&a)],[b,this.fx&~(this.od&b)]]}
+  direct(p,o){if(this.relay){const b=1<<p;this.fx=this.fx&~b|(o===A)<<p;this.fy=this.fy&~b|(o===B)<<p;this.rm&=~b}}
+  replace(p,b){this.rm|=1<<p;this.rv=this.rv&~(1<<p)|b<<p}
+  step(px,py){
+    const s=this;if(s.halt)return;const pins=s.relay?px&~s.fy|py&s.fy:px,t=s.t;s.t=Math.min(t+1,65535);if(!s.v){s.v=1;return}
+    const x=s.mem[s.pc]>>>0,op=x>>>28,own=x>>>26&3,pa=x>>>23&7,val=x>>>22&1,at=x&65535,mine=own===s.live&&own<2,due=t>=at,bit=p=>pins>>p&1;let done=false,nx=s.pc+1;
+    const demote=()=>{s.live=MON;s.oe=0};
+    if(op===1||op===13&&!((s.fx|s.fy)>>pa&1))s.direct(pa,own);
+    if(op===2){s.direct(pa,own);s.direct(x>>>19&7,own)}
+    if(op===1){const hit=bit(pa)===val&&(s.fired||!mine||x>>>17&1),rdy=s.tx.length>0||!(x>>>16&1);if(mine&&!s.fired&&due&&rdy){s.drive(pa,val);s.fired=1}if(hit){done=true;s.t=0;s.fired=0;if(mine&&!rdy)demote()}}
+    else if(op===2){const pb=x>>>19&7,ga=bit(pa)===val&&(s.snap>>pa&1)!==val,gb=bit(pb)!==(s.snap>>pb&1);if(mine&&!s.fired&&due){s.sel===0?s.drive(pa,val):s.drive(pb,+(s.sel===1));s.fired=1}if(ga||gb){done=true;s.t=0;s.fired=0;nx=s.pc+(ga?1:bit(pb)?2:3)}}
+    else if(op===3||op===4){const pb=x>>>20&7,ob=x>>>18&3,mb=ob===s.live&&ob<2;if(due){done=true;
+      if(op===4){s.snap=pins;s.r0=(s.r0<<1|bit(pa))&255;s.r1=(s.r1<<1|bit(pb))&255;if(mine&&(s.d>>pa&1)!==bit(pa)||mb&&(s.d>>pb&1)!==bit(pb)){s.lost=1;if(x>>>17&1){demote();s.tx=[]}}}
+      else{const two=pb||ob!==3,take=()=>{const b=s.sh>>7;s.sh=s.sh<<1&255;return b};
+        if(s.relay){s.direct(pa,own);if(two)s.direct(pb,ob);if(s.rep&&s.rown===own)s.replace(pa,take());else if(two&&s.rep&&s.rown===ob)s.replace(pb,take())}
+        else{mine?s.drive(pa,take()):s.oe&=~(1<<pa);if(two)mb?s.drive(pb,take()):s.oe&=~(1<<pb)}}}}
+    else if(op===5&&s.relay){done=true;let hit=false;if(x>>>25&1&&s.tx.length){const[k,v]=s.tx.shift();hit=k===1;if(hit){s.sh=x>>>23&1?rev8(v):v;s.rep=1;s.rown=own}}if(!hit&&s.rown===own)s.rep=0}
+    else if(op===5){if(mine&&x>>>25&1){if(s.tx.length){[s.sel,s.sh]=s.tx.shift();done=true}else if(!(x>>>24&1)){s.sh=x&255;s.sel=(x>>>8&3)===3?3:x>>>8&1;done=true}if(done&&x>>>23&1)s.sh=rev8(s.sh)}else{if(mine){s.sh=x&255;s.sel=x>>>8&3}done=true}}
+    else if(op===6){const v=x>>>26&1?s.r0&x&255:x&255;done=true;x>>>27&1?s.cy=v:s.cnt=v}
+    else if(op===7){done=true;const y=x>>>27&1,c=(y?s.cy:s.cnt)-1&255;if(c)nx=x&255;y?s.cy=c:s.cnt=c}
+    else if(op===8){const r=x>>>26&1?s.cy:x>>>27&1?s.r1:s.r0;done=true;if((r&x>>>16&255)===(x>>>8&255))nx=x&255}
+    else if(op===9){nx=x&255;done=true}
+    else if(op===10){let r=x>>>26&1?x&255:x>>>27&1?s.r1:s.r0;if(x>>>25&1)r=rev8(r);if(s.rx.length<16)s.rx.push([x>>>16&7,r]);done=true}
+    else if(op===11){if(mine&&(s.r0^s.mval)&s.mmask)demote();done=true}
+    else if(op===12){done=true;if((own===3||own===s.role)&&!s.relay)s.live=s.role}
+    else if(op===13){if(mine)s.drive(pa,val);done=true}
+    else{s.halt=1;return}
+    if(done){s.pc=nx&255;s.v=0}
+  }
+}
+// Three chips, three clocks. Wires 0 and 1 are SDA and SCL on the controller's side, 2 and 3 on the sensor's side.
+function simulate(P,sensor,change,us=130){
+  const N=(role,x,y,period,next,o)=>({e:new Engine(P.words,role,{od:P.od,...o}),x,y,period,next,o:[0,0],a:255,b:255});
+  const n=[N(A,[0,1],[0,1],16667,0),N(B,[2,3],[2,3],16850,5000,{match:0x90,mask:0xfe}),N(RELAY,[0,1],[2,3],16500,9000)],[c,s,r]=n;
+  c.e.tx=[[0,0x91],[0,255]];s.e.tx=[[0,sensor]];r.e.tx=change===null?[]:[[0,0],[1,change]];
+  const tr=[],pick=(v,m)=>m.reduce((a,q,i)=>a|(v>>q&1)<<i,252);
+  for(let now=0;now<us*1e6;){
+    const x=n.reduce((a,b)=>b.next<a.next?b:a);now=x.next;let low=0;for(const k of n)low|=k.o[1]&~k.o[0];const v=255&~low,p=x.b;
+    if(x===r)tr.push([now/1e6,v&15,r.e.fx&1?A:r.e.fy&1?B:-1,r.e.rm&1,r.e.pc]);
+    x.b=x.a;x.a=v;const X=pick(p,x.x),Y=pick(p,x.y),out=[0,0];
+    x.e.outputs(X,Y).forEach(([d,oe],k)=>(k?x.y:x.x).forEach((q,i)=>{if(oe>>i&1){out[1]|=1<<q;out[0]|=(d>>i&1)<<q}}));
+    x.e.step(X,Y);x.o=out;x.next+=x.period}
+  return{tr,got:c.e.rx.filter(q=>q[0]===0).map(q=>q[1]),sent:s.e.rx.filter(q=>q[0]===0).map(q=>q[1])}
+}
+if(typeof module!=='undefined')module.exports={Engine,simulate};
+const P={words:[3422552064, 268632216, 3288334336, 1392508928, 2751791104, 276824140, 1610612744, 806092838, 281018444, 1074659329, 276824140, 1879048199, 2684354560, 3019898880, 1409286144, 873201702, 281018444, 1141768193, 276824140, 2147549461, 2147615274, 1375731968, 806092838, 281018444, 1074659329, 545259596, 2415919133, 2415919163, 2415919106, 1610612743, 806092838, 281018444, 1074659329, 276824140, 1879048222, 2684354560, 1409286144, 873201702, 281018444, 1141768193, 276824140, 2415919125, 3565158400, 1459617792, 3569352704, 1610612744, 873201702, 281018444, 1141768193, 276824140, 1879048238, 2684354560, 1375731967, 806092838, 281018444, 1074659329, 276824140, 2147549226, 2415919125, 2751856640, 2415919104],od:3,src:["role", "edge A sda 0 any ready @4*Q", "role B", "load A fifo wait", "push imm=0 tag=5", "edge A scl 0 @2*Q", "set  8", "put  A:sda @Q", "edge A scl 1 @2*Q", "get  A:sda arb @1", "edge A scl 0 @2*Q", "loop ad", "push r0 tag=0", "match B", "load B imm=0", "put  B:sda @Q", "edge A scl 1 @2*Q", "get  B:sda arb @1", "edge A scl 0 @2*Q", "jif  r0 1 1 next", "jif  r0 2 2 rd", "load A fifo final else=0", "put  A:sda @Q", "edge A scl 1 @2*Q", "get  A:sda arb @1", "choice A scl 0 sda @2*Q", "jmp  more", "jmp  stop", "jmp  st", "set  7", "put  A:sda @Q", "edge A scl 1 @2*Q", "get  A:sda arb @1", "edge A scl 0 @2*Q", "loop wb", "push r0 tag=0", "load B imm=0", "put  B:sda @Q", "edge A scl 1 @2*Q", "get  B:sda arb @1", "edge A scl 0 @2*Q", "jmp  next", "drv  B scl 0", "load B fifo wait", "drv  B scl 1", "set  8", "put  B:sda @Q", "edge A scl 1 @2*Q", "get  B:sda arb @1", "edge A scl 0 @2*Q", "loop rb", "push r0 tag=0", "load A fifo else=255", "put  A:sda @Q", "edge A scl 1 @2*Q", "get  A:sda arb @1", "edge A scl 0 @2*Q", "jif  r0 1 0 rd", "jmp  next", "push imm=0 tag=6", "jmp  idle"]},$=i=>document.getElementById(i),T0=1,T1=58;let R,bits,at=31.6;
+const name=k=>k<0?'START':k<7?`Address bit ${k+1} of 7`:k===7?'Read or write: read':k===8?'Sensor acknowledges':k<17?`Data bit ${k-8} of 8`:k===17?'Controller is done (NACK)':'STOP';
+function run(){
+  const s=+$('sensor').value,f=+$('fake').value,on=$('on').checked;R=simulate(P,s,on?f:null);
+  $('so').textContent=s+'°';$('fo').textContent=f+'°';$('sent').textContent=s+'°';$('got').textContent=R.got[1]+'°';$('got').className='n '+(on&&f!==s?'':'b');$('mode').textContent=on?'the relay replaces it':'the relay passes it on';
+  bits=[];let p=0;R.tr.forEach(q=>{const c=q[1]>>1&1;if(c&&!p)bits.push(q[0]);p=c});bits=bits.slice(1);draw();
+}
+function near(t){let lo=0,hi=R.tr.length-1;while(lo<hi){const m=lo+hi>>1;R.tr[m][0]<t?lo=m+1:hi=m}return R.tr[lo]}
+function draw(){
+  const el=$('w'),W=Math.max(el.clientWidth,740),X=t=>56+(t-T0)/(T1-T0)*(W-66),rows=[['Controller side',36,1,0],['',88,0,0],['Sensor side',186,3,1],['',238,2,1]];let o='';
+  const q=near(at),k=idx();if(k>=0&&k<18){const a=X(bits[k]-1.4),b=X((bits[k+1]||bits[k]+5)-1.4);o+=`<rect x="${a}" y="14" width="${b-a}" height="270" fill="var(--soft)"/>`}
+  for(const[n,y,b,side]of rows){
+    o+=`<text x="0" y="${y-12}" style="fill:var(--ink);font-weight:600">${n}</text><text x="0" y="${y+27}">${b%2?'clock':'data'}</text>`;
+    let d='',c=null,last=null,seg=[];const flush=()=>{if(seg.length)o+=`<path d="${seg.join('')}" fill="none" stroke="${c}" stroke-width="${c==='var(--mut)'?1.8:3.4}" stroke-linejoin="round"/>`};
+    for(const r of R.tr){if(r[0]<T0||r[0]>T1)continue;const v=r[1]>>b&1,col=b%2?'var(--mut)':r[3]&&!side?'var(--ink)':r[2]===0?'var(--a)':r[2]===1?'var(--b)':'var(--mut)',x=X(r[0]).toFixed(1),yy=y+(v?4:40);
+      if(col!==c){if(last!==null)seg.push(`L${x} ${last}`);flush();seg=[`M${x} ${last??yy}`];c=col}if(last!==yy){if(last!==null)seg.push(`L${x} ${last}`);seg.push(`L${x} ${yy}`);last=yy}}
+    seg.push(`L${X(T1)} ${last}`);flush();}
+  const lab=(i,j,t)=>{const a=X(bits[i]-1.2),b=X((bits[j]||T1)-1.6);o+=`<path d="M${a} 294H${b}" stroke="var(--ink)" stroke-width="1.5"/><text x="${(a+b)/2}" y="314" text-anchor="middle" style="fill:var(--ink)">${t}</text>`};
+  lab(0,8,'address 0x48, read');lab(9,17,'temperature');
+  o+=`<path d="M${X(at)} 10V286" stroke="var(--ink)" stroke-width="2"/>`;el.setAttribute('viewBox',`0 0 ${W} 330`);el.innerHTML=o;
+  $('what').textContent=name(k);$('who').textContent=q[3]?'Sensor. The relay sends its own bit instead':q[2]===0?'Controller. The relay passes it to the sensor':q[2]===1?'Sensor. The relay passes it to the controller':'Nobody yet';$('who').className=q[3]?'':q[2]===0?'a':q[2]===1?'b':'';
+  $('arrow').textContent=q[2]===0?'←':'→';$('src').textContent=P.src[q[4]]||'';$('pos').value=(at-T0)/(T1-T0)*1000;
+}
+function idx(){let k=-1;bits.forEach((b,i)=>{if(at>=b-1.4)k=i});return k}
+const go=d=>{const k=Math.min(Math.max(idx()+d,0),bits.length-1);at=bits[k]+.4;draw()};
+for(const i of['sensor','fake','on'])$(i).addEventListener('input',run);
+$('pos').addEventListener('input',e=>{at=T0+e.target.value/1000*(T1-T0);draw()});$('prev').onclick=()=>go(-1);$('next').onclick=()=>go(1);
+run();const ro=new ResizeObserver(draw);ro.observe($('w'));
+}
+</script>

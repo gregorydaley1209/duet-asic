@@ -20,7 +20,7 @@ talking. A Duet program already says so. **No protocol here has a relay program.
 
 > Status: simulation and synthesis only. No layout has been run yet, and nothing has been tested on hardware.
 
-[Write-up](docs/writeup.md) · [Instruction set](docs/isa.md) · [Datasheet](docs/info.md)
+[Write-up](docs/writeup.md) · [Interactive demo](demo/) (open `demo/index.html` in a browser) · [Instruction set](docs/isa.md) · [Datasheet](docs/info.md)
 
 ## Protocols
 
@@ -36,7 +36,7 @@ talking. A Duet program already says so. **No protocol here has a relay program.
 ## Run it
 
     cd test && pip install -r requirements.txt        # also needs iverilog; sigrok-cli and yosys + z3 are optional
-    PYTHONPATH=../sw python3 -m pytest test_relay.py test_roles.py test_more.py   # every role, each chip on its own mismatched clock
+    PYTHONPATH=../sw python3 -m pytest test_relay.py test_roles.py test_more.py test_demo.py   # every role, each chip on its own mismatched clock
     make                                              # the whole chip through its pins
     make -f Makefile.engine                           # RTL against the reference model, every register, every clock
     python3 mutate.py                                 # plant bugs in the RTL; every one must be caught

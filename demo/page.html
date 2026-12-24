@@ -1,0 +1,84 @@
+<title>The box in the middle</title>
+<meta name="claude:search" content="Interactive simulation of the Duet protocol chip relaying an I2C temperature reading. Set what the sensor sends, choose whether the relay changes it, and scrub through the bus one bit at a time to see who is talking. Light blue page with two live waveforms and pink highlights.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#e3f3f9);--soft:light-dark(#c3e2ed,#0d3546);--mut:light-dark(#3b5a67,#9dbdca);--a:light-dark(#0b6f96,#5cc6ee);--b:light-dark(#d3155f,#ff6ba3);--on:light-dark(#fff,#06222e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,3.5vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.in{max-width:1180px;margin:auto}
+h1,h2,output,.n{font-family:"Space Grotesk",system-ui,sans-serif;font-weight:500}
+h1{font-size:clamp(32px,5vw,52px);line-height:1.05;margin:0 0 12px;text-wrap:balance}h2{font-size:26px;line-height:1.15;margin:0 0 10px}
+p{max-width:66ch;margin:0 0 12px}
+.ends{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);gap:12px;margin:26px 0 18px;align-items:end}
+.ends>div:nth-child(2){text-align:center}.ends>div:last-child{text-align:right}
+.n{font-size:clamp(38px,9vw,84px);line-height:1;font-variant-numeric:tabular-nums;display:block}
+.a{color:var(--a)}.b{color:var(--b)}small{font-size:14px;color:var(--mut);display:block}
+#arrow{font-size:clamp(30px,6vw,60px);line-height:1;display:block}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:18px 32px;margin:0 0 20px}
+label{font-weight:500;display:block}label output{float:right;font-size:20px}
+input[type=range]{width:100%;height:44px;accent-color:var(--b);margin:0}
+.chk{display:flex;gap:10px;align-items:center;min-height:44px}.chk input{width:22px;height:22px;accent-color:var(--b)}
+.scroll{overflow-x:auto}svg{display:block;width:100%;min-width:740px;height:330px}
+svg text{font:500 13px Inter,system-ui,sans-serif;fill:var(--mut)}
+.now{background:var(--soft);padding:16px 18px;margin-top:12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px 28px}
+.now b{display:block;font-weight:600}code{font:500 15px ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
+.btn{display:flex;gap:10px;margin-top:12px}button{font:500 16px Inter,system-ui,sans-serif;min-height:44px;padding:0 18px;border:0;background:var(--ink);color:var(--bg);cursor:pointer}
+:focus-visible{outline:3px solid var(--b);outline-offset:2px}
+.dark{background:var(--soft)}.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:28px 48px}
+a{color:inherit}
+</style>
+<section class="band"><div class="in">
+<h1>The box in the middle changes a reading, and the bus still looks normal</h1>
+<p>A controller asks a temperature sensor for a value over I2C. A Duet relay sits in the wire between them. All three run the <b>same 61-word program</b>, live in this page.</p>
+<div class="ends"><div><output class="n b" id="sent" for="sensor"></output><small>the sensor sent</small></div><div><span id="arrow" aria-hidden="true">→</span><small id="mode"></small></div><div><output class="n" id="got"></output><small>the controller received</small></div></div>
+<div class="ctl">
+<div><label for="sensor">Sensor reads <output id="so"></output></label><input type="range" id="sensor" min="0" max="99" value="21"></div>
+<div><label for="fake">Relay says <output id="fo"></output></label><input type="range" id="fake" min="0" max="99" value="91"></div>
+<label class="chk"><input type="checkbox" id="on" checked> Let the relay change the byte</label>
+</div>
+<div class="scroll"><svg id="w" role="img" aria-label="I2C waveforms on both sides of the relay"></svg></div>
+<label for="pos">Move through the transfer</label><input type="range" id="pos" min="0" max="1000" value="700">
+<div class="now" aria-live="polite"><div><small>On the wire</small><b id="what"></b></div><div><small>Who owns the data wire</small><b id="who"></b></div><div><small>What the relay is running</small><code id="src"></code></div></div>
+<div class="btn"><button id="prev">Previous bit</button><button id="next">Next bit</button></div>
+</div></section>
+<section class="band dark"><div class="in two">
+<div><h2>The direction problem</h2><p>I2C sends data both ways on one wire. For every bit, a box in the middle has to know which side is talking. Guess wrong and it fights the bus.</p></div>
+<div><h2>The program already knows</h2><p>A Duet instruction names the owner of each action. <code>put B:sda</code> means the sensor's side is talking, so the relay passes that bit toward the controller. No relay program was written.</p></div>
+</div></section>
+<section class="band"><div class="in"><p><small>This page runs a JavaScript port of the chip's reference model, checked against that model on every clock. It is a simulation: the chip has not been made. <a href="https://github.com/gregorydaley1209/duet-asic">Source and write-up</a></small></p></div></section>
+<script>
+{
+/*ENGINE*/
+const P=/*PROGRAM*/,$=i=>document.getElementById(i),T0=1,T1=58;let R,bits,at=31.6;
+const name=k=>k<0?'START':k<7?`Address bit ${k+1} of 7`:k===7?'Read or write: read':k===8?'Sensor acknowledges':k<17?`Data bit ${k-8} of 8`:k===17?'Controller is done (NACK)':'STOP';
+function run(){
+  const s=+$('sensor').value,f=+$('fake').value,on=$('on').checked;R=simulate(P,s,on?f:null);
+  $('so').textContent=s+'°';$('fo').textContent=f+'°';$('sent').textContent=s+'°';$('got').textContent=R.got[1]+'°';$('got').className='n '+(on&&f!==s?'':'b');$('mode').textContent=on?'the relay replaces it':'the relay passes it on';
+  bits=[];let p=0;R.tr.forEach(q=>{const c=q[1]>>1&1;if(c&&!p)bits.push(q[0]);p=c});bits=bits.slice(1);draw();
+}
+function near(t){let lo=0,hi=R.tr.length-1;while(lo<hi){const m=lo+hi>>1;R.tr[m][0]<t?lo=m+1:hi=m}return R.tr[lo]}
+function draw(){
+  const el=$('w'),W=Math.max(el.clientWidth,740),X=t=>56+(t-T0)/(T1-T0)*(W-66),rows=[['Controller side',36,1,0],['',88,0,0],['Sensor side',186,3,1],['',238,2,1]];let o='';
+  const q=near(at),k=idx();if(k>=0&&k<18){const a=X(bits[k]-1.4),b=X((bits[k+1]||bits[k]+5)-1.4);o+=`<rect x="${a}" y="14" width="${b-a}" height="270" fill="var(--soft)"/>`}
+  for(const[n,y,b,side]of rows){
+    o+=`<text x="0" y="${y-12}" style="fill:var(--ink);font-weight:600">${n}</text><text x="0" y="${y+27}">${b%2?'clock':'data'}</text>`;
+    let d='',c=null,last=null,seg=[];const flush=()=>{if(seg.length)o+=`<path d="${seg.join('')}" fill="none" stroke="${c}" stroke-width="${c==='var(--mut)'?1.8:3.4}" stroke-linejoin="round"/>`};
+    for(const r of R.tr){if(r[0]<T0||r[0]>T1)continue;const v=r[1]>>b&1,col=b%2?'var(--mut)':r[3]&&!side?'var(--ink)':r[2]===0?'var(--a)':r[2]===1?'var(--b)':'var(--mut)',x=X(r[0]).toFixed(1),yy=y+(v?4:40);
+      if(col!==c){if(last!==null)seg.push(`L${x} ${last}`);flush();seg=[`M${x} ${last??yy}`];c=col}if(last!==yy){if(last!==null)seg.push(`L${x} ${last}`);seg.push(`L${x} ${yy}`);last=yy}}
+    seg.push(`L${X(T1)} ${last}`);flush();}
+  const lab=(i,j,t)=>{const a=X(bits[i]-1.2),b=X((bits[j]||T1)-1.6);o+=`<path d="M${a} 294H${b}" stroke="var(--ink)" stroke-width="1.5"/><text x="${(a+b)/2}" y="314" text-anchor="middle" style="fill:var(--ink)">${t}</text>`};
+  lab(0,8,'address 0x48, read');lab(9,17,'temperature');
+  o+=`<path d="M${X(at)} 10V286" stroke="var(--ink)" stroke-width="2"/>`;el.setAttribute('viewBox',`0 0 ${W} 330`);el.innerHTML=o;
+  $('what').textContent=name(k);$('who').textContent=q[3]?'Sensor. The relay sends its own bit instead':q[2]===0?'Controller. The relay passes it to the sensor':q[2]===1?'Sensor. The relay passes it to the controller':'Nobody yet';$('who').className=q[3]?'':q[2]===0?'a':q[2]===1?'b':'';
+  $('arrow').textContent=q[2]===0?'←':'→';$('src').textContent=P.src[q[4]]||'';$('pos').value=(at-T0)/(T1-T0)*1000;
+}
+function idx(){let k=-1;bits.forEach((b,i)=>{if(at>=b-1.4)k=i});return k}
+const go=d=>{const k=Math.min(Math.max(idx()+d,0),bits.length-1);at=bits[k]+.4;draw()};
+for(const i of['sensor','fake','on'])$(i).addEventListener('input',run);
+$('pos').addEventListener('input',e=>{at=T0+e.target.value/1000*(T1-T0);draw()});$('prev').onclick=()=>go(-1);$('next').onclick=()=>go(1);
+run();const ro=new ResizeObserver(draw);ro.observe($('w'));
+}
+</script>

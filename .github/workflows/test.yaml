@@ -32,7 +32,7 @@ jobs:
           python -m cocotb_tools.check_results results.xml
           make -f Makefile.engine COCOTB_RESULTS_FILE=engine.xml
           python -m cocotb_tools.check_results engine.xml
-          PYTHONPATH=../sw python -m pytest -q test_relay.py test_roles.py test_more.py
+          PYTHONPATH=../sw python -m pytest -q test_relay.py test_roles.py test_more.py test_demo.py
 
       - name: Test Summary
         uses: test-summary/action@v2.6
