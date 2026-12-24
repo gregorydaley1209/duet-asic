@@ -97,7 +97,7 @@
   "//": "pdngen checks the SRAM's power connections before ExtendPowerStripes makes them, so errors are expected at this stage.",
   "ERROR_ON_PDN_VIOLATIONS": 0,
 
-  "//irdrop": "The report stops with PSM-0069: our Metal4 stripes cross a gap that the SRAM outline marks as blocked. The SRAM layout has no Metal4 under them there, and Tiny Tapeout's own SRAM example stops the same way. Voltage drop is therefore not checked by this flow.",
+  "//irdrop": "This report stops with PSM-0069: the SRAM outline marks a gap between two power columns as blocked, but its layout has no Metal4 there. scripts/ir_drop.py runs the same analysis without that marking (power workflow).",
   "RUN_IRDROP_REPORT": 0,
 
   "//": "Magic DRC flags many errors inside the SRAM macro (seen in the SG13G2 SRAM projects).",
