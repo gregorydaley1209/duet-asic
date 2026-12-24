@@ -1,9 +1,9 @@
 SIM=icarus
 TOPLEVEL_LANG=verilog
-VERILOG_SOURCES=$(PWD)/../src/duet_engine.sv
+VERILOG_SOURCES=$(CURDIR)/../src/duet_engine.sv
 COMPILE_ARGS+=-g2012
 TOPLEVEL=duet_engine
 COCOTB_TEST_MODULES=test_engine
 SIM_BUILD=sim_build/engine
-export PYTHONPATH:=$(PWD)/../sw:$(PWD):$(PYTHONPATH)
+export PYTHONPATH:=$(CURDIR)/../sw:$(CURDIR):$(PYTHONPATH)
 include $(shell cocotb-config --makefiles)/Makefile.sim

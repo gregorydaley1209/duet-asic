@@ -17,10 +17,10 @@ try:
         r=subprocess.run('make -f Makefile.engine PROGS=300 2>&1',shell=True,capture_output=True,text=True,cwd=f.parent.parent/'test').stdout
         k='FAIL=0' not in r; print('caught' if k else 'MISSED',':',a,'->',b or '(removed)'); miss+=[a]*(not k)
 finally: f.write_text(o)
-C={'project.sv':[("rd_done && seen && space","rd_done && space"),("low[e][p] = |lo[p]","low[e][p] = |lo[p][3:0]"),("p1 <= raw; p2 <= p1;","p1 <= raw; p2 <= raw;"),("wire mem_host = !run[e] && ","wire mem_host = "),("wire flush = sel && addr[3:0] == 4'd0 && wdata[8];","wire flush = 1'b0;"),
+C={'project.sv':[("rd_done && seen && space","rd_done && space"),("low[e][p] = |lo[p]","low[e][p] = |lo[p][3:0]"),("p1 <= raw; p2 <= p1;","p1 <= raw; p2 <= raw;"),("assign mem_we[e] = !run[e] && wr;","assign mem_we[e] = wr;"),("wire flush = sel && addr[3:0] == 4'd0 && wdata[8];","wire flush = 1'b0;"),
   ("if (|(any_low & any_high)) fight <= 1'b1;","if (0) fight <= 1'b1;"),("4'd2: {stretch, od} <= wdata[7:0];","4'd2: od <= wdata[3:0];"),("4'd7: mapy <= wdata[15:0];",""),("assign irq = |want;","assign irq = 1'b0;"),(".flush(flush | tx_flush)",".flush(flush)")],
  'duet_host.sv':[("&& space != 3'd1) addr","&& 1) addr"),("addr <= addr + 12'd1","addr <= addr"),("fall && !hdr","fall"),("else begin rd_done<=1'b1; bump<=1'b1; end","else rd_done<=1'b1;"),("if (cs[1]) begin n<=0; hdr<=1'b1;","if (cs[1]) begin hdr<=1'b1;")],
- 'duet_fifo.sv':[("pu = push & ~full","pu = push"),("po = pop & valid","po = pop"),("{{L{1'b0}},pu} - {{L{1'b0}},po}","{{L{1'b0}},pu}"),("else if (flush) begin rp<=0; wp<=0; level<=0; end","else if (flush) begin rp<=0; wp<=0; end")]}
+ 'duet_fifo.sv':[("pu = push & ~full","pu = push"),("valid = level != 0","valid = level > 1"),("{{L{1'b0}},pu} - {{L{1'b0}},po}","{{L{1'b0}},pu}"),("else if (flush) begin rp<=0; wp<=0; level<=0; end","else if (flush) begin rp<=0; wp<=0; end")]}
 if 'chip' in sys.argv: M,miss=[],[]                                # python3 mutate.py chip: only the second set
 def chip(name=None,a=None,b=None):
     """Runs the chip tests on a copy with one bug. True if every test passed. A chip that hangs is a chip that failed."""

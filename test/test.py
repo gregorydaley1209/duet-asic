@@ -260,3 +260,25 @@ async def corners(dut):
     await h.run(12); assert (await h.rd(2,1))[0]>>16&1==1 and (await status(3))['halt']==1 and await h.rx(2)==[(1,7)]    # one drives high, one low
     await h.run(0); await h.wr(2,1,0); assert (await h.rd(2,1))[0]>>16&1==0
     s=assemble('.pins d\n.od\n l: push imm=1 tag=0\n jmp l'); await h.setup(2,s,M,(4,)); await h.run(4); f=await status(2); assert f['rx']==8 and f['ovf']==1
+@cocotb.test()
+async def pin_to_pin_delay(dut):
+    """An input edge passes two synchroniser flops, one instruction and the output register: always the same number of clocks."""
+    from duet.asm import assemble
+    h=await boot(dut); p=assemble('.pins a b\n.od\n drv A b 1\n edge B a 0\n drv A b 0\n end'); seen=[]
+    for k in range(3):
+        await h.setup(0,p,A,(0,4)); await h.run(1); await Timer(1,'us'); assert int(dut.uio_in.value)>>4&1
+        for _ in range(k+1): await FallingEdge(dut.clk)
+        dut.ext_low.value=1; n=0
+        while int(dut.uio_in.value)>>4&1: await FallingEdge(dut.clk); n+=1
+        seen.append(n); dut.ext_low.value=0; await h.run(0)
+    assert seen==[6]*3,seen
+@cocotb.test()
+async def aborted_transfers(dut):
+    """The host gives up in the middle of a frame, at any bit. The chip must do nothing, and the next frame must work."""
+    h=await boot(dut); await h.wr(0,7,0x12345678)
+    for bits in(1,5,15,16,17,30,47):
+        f=1<<47|7<<32|0xffffffff                                     # would overwrite word 7
+        h.u&=~4; dut.ui_in.value=h.u; await Timer(200,'ns')
+        for i in range(bits): await h.bit(f>>47-i&1)
+        await Timer(150,'ns'); h.u|=4; dut.ui_in.value=h.u; await Timer(300,'ns')
+        assert await h.rd(0,7)==[0x12345678] and await h.rd(2,2)==[0x44554531],bits
