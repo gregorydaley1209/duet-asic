@@ -93,7 +93,7 @@ LibreLane's voltage-drop report stops at this SRAM, because the outline marks a 
 where the layout has no metal. The chip is built with the original outline and Tiny Tapeout's `ExtendPowerStripes` step.
 `scripts/ir_drop.py` then repeats the analysis on the finished layout, with that marking removed for the analysis only, and
 the `power` workflow repeats it after every layout. All power shapes are connected. The worst static drop is 2 mV per
-supply if current enters at one end of the stripes only, and 5 mV if every signal also switches every second clock.
+supply if current enters at one end of the stripes only, and 6 mV if every signal also switches every second clock.
 
 ## How it was checked
 
