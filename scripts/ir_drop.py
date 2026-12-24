@@ -13,8 +13,15 @@ pick=lambda d,key:flat([v for k,v in d.items() if key in k]) if isinstance(d,dic
 one=lambda pat:sorted(glob.glob(str(run/'final'/pat)))[0]
 lefs=[];sram=next(iter(c['MACROS'].values()))
 for f in flat(sram['lef']):
-    t=pathlib.Path(f).read_text();i=t.index('  OBS');obs=re.sub(r'    LAYER Metal4 ;\n(?:      .*\n)+','',t[i:]);p=out/pathlib.Path(f).name;p.write_text(t[:i]+obs);lefs.append(str(p))
-    assert obs!=t[i:],'no Metal4 blockage found'
+    keep=[];obs=drop=False;n=0
+    for l in pathlib.Path(f).read_text().split('\n'):
+        w=l.split()
+        if w[:1]==['OBS']: obs=True
+        if obs and w[:1]==['LAYER']: drop=w[1]=='Metal4'
+        if w[:1]==['END']: obs=drop=False
+        if drop: n+=1
+        else: keep.append(l)
+    p=out/pathlib.Path(f).name;p.write_text('\n'.join(keep));lefs.append(str(p));print(f'puts "removed {n} lines of Metal4 blockage"')
 print('\n'.join(f'read_lef {f}' for f in (pick(c['TECH_LEFS'],'nom') or pick(c['TECH_LEFS'],''))[:1]+flat(c['CELL_LEFS'])+flat(c.get('EXTRA_LEFS') or [])+lefs))
 print('\n'.join(f'read_liberty {f}' for f in pick(c['LIB'],'typ')+pick(sram['lib'],'typ')))
 de=one('def/*.def');print(f"read_def {de}\nread_sdc {one('sdc/*.sdc')}\nread_spef {one('spef/nom*/*.spef')}")
