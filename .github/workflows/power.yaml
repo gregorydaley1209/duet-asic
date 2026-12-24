@@ -7,8 +7,6 @@ on:
   workflow_dispatch:
     inputs:
       run: {description: 'ID of the gds run', required: true}
-  push:
-    branches: [power-check]
 permissions: {actions: read, contents: read}
 jobs:
   ir_drop:
@@ -28,7 +26,6 @@ jobs:
           python3 -m ciel enable --pdk-family ihp-sg13 $V || python3 -m ciel enable --pdk-family ihp-sg13cmos5l $V
       - name: Voltage drop
         run: |
-          python3 -c "import json;d=json.load(open('layout/runs/wokwi/resolved.json'));print({k:v for k,v in d.items() if 'LIB' in k or 'LEF' in k})"; find layout/runs/wokwi/final -maxdepth 3 | head -60
           python3 scripts/ir_drop.py layout/runs/wokwi > ir.tcl; cat ir.tcl
           docker run --rm -v $HOME:$HOME -v $PWD:$PWD -w $PWD ghcr.io/librelane/librelane:3.1.0 openroad -no_splash -exit ir.tcl | tee ir.log
           ! grep -q '^\[ERROR' ir.log

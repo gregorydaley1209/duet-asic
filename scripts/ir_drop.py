@@ -2,8 +2,9 @@
 
 LibreLane's own report stops at this SRAM: its outline (LEF) marks a gap between two power columns as blocked on Metal4.
 The SRAM layout has no metal there, so our stripes may cross it. This script reads the finished layout with that one
-layer of blockages removed, and runs OpenROAD's analysis twice: with the supplies along the whole stripes, as Tiny Tapeout's
-pins are drawn, and with current entering at the top end of each stripe only, which is worse than any real connection.
+layer of blockages removed, and runs OpenROAD's analysis three times: with the supplies along the whole stripes, as Tiny Tapeout's
+pins are drawn, with current entering at the top end of each
+stripe only, and like that with far more switching than real programs cause.
 
     python3 scripts/ir_drop.py runs/wokwi > ir.tcl && openroad -exit ir.tcl"""
 import glob,json,pathlib,re,sys
@@ -29,7 +30,10 @@ d=pathlib.Path(de).read_text();u=int(re.search(r'UNITS DISTANCE MICRONS (\d+)',d
 print('puts "REPORT power"\nreport_power')
 for net,v in(('VPWR',1.2),('VGND',0)):
     pin=re.search(r'\n\s*- '+net+r' \+ NET.*?;',d,re.S).group(0);xs=set()
-    for a,b,_,y,px,py in re.findall(r'LAYER Metal4 \( (-?\d+) (-?\d+) \) \( (-?\d+) (-?\d+) \)\s*\+ (?:FIXED|PLACED|COVER) \( (-?\d+) (-?\d+) \)',pin): xs.add((int(px)+(int(a)+int(_))//2,int(py)+int(y)))
+    for m in re.finditer(r'LAYER Metal4 \( (-?\d+) (-?\d+) \) \( (-?\d+) (-?\d+) \)',pin):
+        x0,_,x1,y1=map(int,m.groups());q=re.search(r'(?:FIXED|PLACED|COVER) \( (-?\d+) (-?\d+) \)',pin[m.end():]) or re.search(r'(?:FIXED|PLACED|COVER) \( (-?\d+) (-?\d+) \)',pin)
+        xs.add((int(q.group(1))+(x0+x1)//2,int(q.group(2))+y1))
     f=out/f'{net}.vsrc';f.write_text(''.join(f'{x/u:.3f},{y/u-1.5:.3f},1.0,{v}\n' for x,y in sorted(xs)))
     print(f'puts "REPORT {net}: {len(xs)} stripes, supplied along their length"\nset_pdnsim_net_voltage -net {net} -voltage {v}\ncheck_power_grid -net {net}\nanalyze_power_grid -net {net}')
     print(f'puts "REPORT {net}: supplied at the top end only"\nanalyze_power_grid -net {net} -vsrc {f}')
+    print(f'puts "REPORT {net}: top end only, and every signal moves every second clock"\nset_power_activity -global -activity 0.5\nset_power_activity -input -activity 0.5\nanalyze_power_grid -net {net} -vsrc {f}\nunset_power_activity -global\nunset_power_activity -input')
