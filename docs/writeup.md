@@ -56,7 +56,7 @@ role therefore holds the same values and knows when the next bit is a stuff bit.
 
 **Layout.** The first attempt failed: the design was too dense to route on the three signal layers. The version here is
 about a third smaller, from four logical pins per engine instead of eight, 16-bit CRCs instead of 32, and shorter queues.
-It routes cleanly in 8x4 tiles at 43% utilisation:
+It routes cleanly in 8x4 tiles at 45% utilisation:
 
 | | |
 |---|---|

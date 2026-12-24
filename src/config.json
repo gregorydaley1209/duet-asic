@@ -33,6 +33,8 @@
   "//postgrt": "Repair after routing can disturb hold timing, so hold is repaired again after it.",
   "RUN_POST_GRT_DESIGN_REPAIR": 1,
   "RUN_POST_GRT_RESIZER_TIMING": 1,
+  "//ant": "Three passes, the default, left one antenna violation.",
+  "DRT_ANTENNA_REPAIR_ITERS": 10,
   "DESIGN_REPAIR_MAX_SLEW_PCT": 35,
   "GRT_DESIGN_REPAIR_MAX_SLEW_PCT": 35,
 
