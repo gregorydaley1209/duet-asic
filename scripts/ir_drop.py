@@ -23,7 +23,7 @@ for f in flat(sram['lef']):
         else: keep.append(l)
     p=out/pathlib.Path(f).name;p.write_text('\n'.join(keep));lefs.append(str(p));print(f'puts "removed {n} lines of Metal4 blockage"')
 print('\n'.join(f'read_lef {f}' for f in (pick(c['TECH_LEFS'],'nom') or pick(c['TECH_LEFS'],''))[:1]+flat(c['CELL_LEFS'])+flat(c.get('EXTRA_LEFS') or [])+lefs))
-print('\n'.join(f'read_liberty {f}' for f in pick(c['LIB'],'typ')+pick(sram['lib'],'typ')))
+print('\n'.join(f'read_liberty {f}' for f in pick(c['CELL_LIBS'],'typ')+pick(sram['lib'],'typ')))
 de=one('def/*.def');print(f"read_def {de}\nread_sdc {one('sdc/*.sdc')}\nread_spef {one('spef/nom*/*.spef')}")
 d=pathlib.Path(de).read_text();u=int(re.search(r'UNITS DISTANCE MICRONS (\d+)',d).group(1))
 print('puts "REPORT power"\nreport_power')
