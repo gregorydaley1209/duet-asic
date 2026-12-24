@@ -35,8 +35,11 @@
   "RUN_POST_GRT_RESIZER_TIMING": 1,
   "//ant": "Three passes, the default, left one antenna violation.",
   "DRT_ANTENNA_REPAIR_ITERS": 10,
-  "DESIGN_REPAIR_MAX_SLEW_PCT": 35,
-  "GRT_DESIGN_REPAIR_MAX_SLEW_PCT": 35,
+  "DESIGN_REPAIR_MAX_SLEW_PCT": 60,
+  "GRT_DESIGN_REPAIR_MAX_SLEW_PCT": 60,
+  "//len": "Long wires into the SRAM pins had slow edges. Buffer them. Idea and values from github.com/Parthiv191/JS-ASIC (Apache-2.0).",
+  "DESIGN_REPAIR_MAX_WIRE_LENGTH": 250,
+  "GRT_DESIGN_REPAIR_MAX_WIRE_LENGTH": 220,
 
   "//": "RUN_LINTER, LINTER_INCLUDE_PDK_MODELS - Disabling the linter is not recommended!",
   "RUN_LINTER": 1,
